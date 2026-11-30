@@ -372,6 +372,17 @@ module ApiAdaptor
       [uri.scheme, uri.host, uri.port]
     end
 
+    # The origin of a redirect target, or InvalidUrl if it does not parse.
+    def redirect_origin(url, loggable)
+      origin_for(url)
+    rescue URI::InvalidURIError => e
+      log_error_and_raise(loggable, "invalid_uri", e, ApiAdaptor::InvalidUrl)
+    end
+
+    def refuse_redirect_to?(origin, initial_origin)
+      origin != initial_origin && !allow_cross_origin_redirects?
+    end
+
     def do_request(method, url, params = nil, additional_headers = {})
       current_method = method
       current_url = url
@@ -426,12 +437,8 @@ module ApiAdaptor
             raise ApiAdaptor::RedirectLocationMissing, "Redirect response missing Location header for #{current_url}" if location.to_s.strip.empty?
 
             next_url = resolve_location(current_url, location)
-            begin
-              next_origin = origin_for(next_url)
-            rescue URI::InvalidURIError => e
-              log_error_and_raise(loggable, "invalid_uri", e, ApiAdaptor::InvalidUrl)
-            end
-            log_response_and_reraise(loggable, status_code, e) if next_origin != initial_origin && !allow_cross_origin_redirects?
+            next_origin = redirect_origin(next_url, loggable)
+            log_response_and_reraise(loggable, status_code, e) if refuse_redirect_to?(next_origin, initial_origin)
 
             raise ApiAdaptor::TooManyRedirects, "Too many redirects (max #{max_redirects}) while requesting #{url}" if redirects_followed >= max_redirects
 
