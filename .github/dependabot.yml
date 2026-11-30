@@ -1,19 +1,21 @@
 version: 2
 updates:
   # Bundler dependencies
-  # Weekly schedule provides 7-day cooldown between update checks
+  # Checks weekly. The cooldown makes Dependabot wait until a release is at
+  # least this many days old before proposing it, so a compromised or broken
+  # release has time to be found and pulled first.
   - package-ecosystem: "bundler"
     directory: "/"
     schedule:
-      interval: "weekly" # 7-day cooldown
+      interval: "weekly"
       day: "saturday"
       time: "06:00"
       timezone: "UTC"
     cooldown:
-      default-days: 7
-      semver-major-days: 30
-      semver-minor-days: 7
-      semver-patch-days: 3
+      default-days: 2
+      semver-major-days: 10
+      semver-minor-days: 2
+      semver-patch-days: 2
     open-pull-requests-limit: 3
     groups:
       # Group all minor and patch updates together
@@ -25,16 +27,17 @@ updates:
           - "patch"
 
   # GitHub Actions
-  # Weekly schedule provides 7-day cooldown between update checks
+  # Checks weekly, with a 2-day cooldown as for Bundler. Each pull request
+  # updates .github/workflows/actions.lock along with the workflow.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly" # 7-day cooldown
+      interval: "weekly"
       day: "saturday"
       time: "06:30"
       timezone: "UTC"
     cooldown:
-      default-days: 7
+      default-days: 2
     open-pull-requests-limit: 2
     groups:
       # Group all minor and patch updates together
