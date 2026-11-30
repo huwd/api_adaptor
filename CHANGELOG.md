@@ -8,6 +8,10 @@
 - Cross-origin redirects now also remove a caller-supplied `Cookie` header. Set `forward_auth_on_cross_origin_redirects: true` to keep sending credentials to the new origin.
 - HTTPS requests now verify the server's TLS certificate. Earlier versions passed `verify_ssl: OpenSSL::SSL::VERIFY_NONE` on every HTTPS request, so anyone able to intercept a connection could read bearer tokens and basic auth credentials, and alter responses. The override dated from rest-client 1.6, when `VERIFY_NONE` was the default; rest-client 1.7.0 made `VERIFY_PEER` the default in 2014. If you call a server whose certificate your system does not trust, requests now fail.
 
+### Added
+- `ssl_ca_file:` option to trust a specific CA or self-signed certificate, for example a local test server's.
+- `verify_ssl: false` option to turn certificate verification off for local testing. The client logs a warning the first time it makes a request with it.
+
 ## [1.0.4] - 2026-08-31
 
 ### Changed

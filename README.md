@@ -155,6 +155,24 @@ rescue ApiAdaptor::TooManyRedirects, ApiAdaptor::RedirectLocationMissing => e
 end
 ```
 
+### TLS certificate verification
+
+HTTPS requests verify the server's certificate against your system's certificate store. A request to a server with an untrusted, expired or mismatched certificate fails.
+
+To call a local test server with a self-signed certificate, trust that certificate rather than turning verification off:
+
+```ruby
+client = ApiAdaptor::JsonClient.new(ssl_ca_file: "config/local-ca.pem")
+```
+
+As a last resort for local testing, `verify_ssl: false` turns verification off for that client. The client then accepts any certificate, so never use it with real credentials or outside a local environment. It logs a warning the first time it makes a request.
+
+```ruby
+client = ApiAdaptor::JsonClient.new(verify_ssl: false)
+```
+
+Only `false` turns verification off; any other value leaves it on.
+
 ### Conventional usage
 
 An example of how to use this repository to bootstrap an API can be found in the [WikiData REST adaptor](https://github.com/huwd/wikidata_adaptor) it was built for.

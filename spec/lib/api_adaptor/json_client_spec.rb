@@ -88,6 +88,47 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
       client.get_json(url)
     end
+
+    context "with verify_ssl: false" do
+      let(:log) { StringIO.new }
+      let(:client) { ApiAdaptor::JsonClient.new(verify_ssl: false, logger: Logger.new(log)) }
+
+      it "turns verification off" do
+        expect(RestClient::Request).to receive(:execute)
+          .with(hash_including(verify_ssl: OpenSSL::SSL::VERIFY_NONE))
+          .and_return(double(body: "{}", code: 200, headers: {}))
+        client.get_json(url)
+      end
+
+      it "logs a warning once per client" do
+        allow(RestClient::Request).to receive(:execute).and_return(double(body: "{}", code: 200, headers: {}))
+        2.times { client.get_json(url) }
+        expect(log.string.scan("tls_verification_disabled").size).to eq(1)
+      end
+
+      it "leaves plain HTTP requests alone" do
+        expect(RestClient::Request).to receive(:execute)
+          .with(hash_not_including(:verify_ssl))
+          .and_return(double(body: "{}", code: 200, headers: {}))
+        client.get_json("http://some.endpoint/some.json")
+      end
+    end
+
+    it "keeps verification on for values other than false" do
+      client = ApiAdaptor::JsonClient.new(verify_ssl: "false")
+      expect(RestClient::Request).to receive(:execute)
+        .with(hash_not_including(:verify_ssl))
+        .and_return(double(body: "{}", code: 200, headers: {}))
+      client.get_json(url)
+    end
+
+    it "passes ssl_ca_file through to rest-client" do
+      client = ApiAdaptor::JsonClient.new(ssl_ca_file: "/path/to/ca.pem")
+      expect(RestClient::Request).to receive(:execute)
+        .with(hash_including(ssl_ca_file: "/path/to/ca.pem"))
+        .and_return(double(body: "{}", code: 200, headers: {}))
+      client.get_json(url)
+    end
   end
 
   describe "#get_json" do
