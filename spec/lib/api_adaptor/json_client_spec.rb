@@ -298,6 +298,17 @@ RSpec.describe ApiAdaptor::JsonClient do
         expect(result["a"]).to(eq(1))
       end
 
+      it "raises InvalidUrl and logs it when Location is not a valid URL" do
+        log = StringIO.new
+        client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN", logger: Logger.new(log))
+        url = "http://some.endpoint/some.json"
+        stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => "http://exa mple.com/x" })
+
+        expect { client.get_json(url) }.to(raise_error(ApiAdaptor::InvalidUrl))
+        expect(log.string).to include("invalid_uri")
+        assert_requested(:get, url, times: 1)
+      end
+
       it "raises RedirectLocationMissing when Location header is absent" do
         url = "http://some.endpoint/some.json"
         stub_request(:get, url).to_return(body: "", status: 307)
