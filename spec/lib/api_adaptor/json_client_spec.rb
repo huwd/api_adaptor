@@ -830,4 +830,55 @@ RSpec.describe ApiAdaptor::JsonClient do
       client.put_multipart("http://example.com", {})
     end
   end
+
+  describe "redirect limits" do
+    let(:urls) { (0..4).map { |i| "http://some.endpoint/hop#{i}.json" } }
+
+    def chain(hops)
+      hops.times { |i| stub_request(:get, urls[i]).to_return(status: 302, headers: { "Location" => urls[i + 1] }) }
+      stub_request(:get, urls[hops]).to_return(body: "{\"a\": 1}", status: 200)
+    end
+
+    it "follows exactly max_redirects redirects" do
+      chain(2)
+      client = ApiAdaptor::JsonClient.new(max_redirects: 2)
+      expect(client.get_json(urls[0])["a"]).to(eq(1))
+      urls[0..2].each { |url| assert_requested(:get, url, times: 1) }
+    end
+
+    it "raises TooManyRedirects on the next redirect, without requesting its target" do
+      chain(3)
+      client = ApiAdaptor::JsonClient.new(max_redirects: 2)
+      expect { client.get_json(urls[0]) }.to(raise_error(ApiAdaptor::TooManyRedirects, /max 2/))
+      urls[0..2].each { |url| assert_requested(:get, url, times: 1) }
+      assert_not_requested(:get, urls[3])
+    end
+
+    it "defaults to 3 redirects" do
+      chain(4)
+      expect { client.get_json(urls[0]) }.to(raise_error(ApiAdaptor::TooManyRedirects, /max 3/))
+      assert_not_requested(:get, urls[4])
+    end
+
+    it "treats a negative max_redirects as 0" do
+      chain(1)
+      client = ApiAdaptor::JsonClient.new(max_redirects: -1)
+      expect { client.get_json(urls[0]) }.to(raise_error(ApiAdaptor::TooManyRedirects, /max 0/))
+      assert_not_requested(:get, urls[1])
+    end
+
+    it "accepts max_redirects as a string" do
+      chain(1)
+      client = ApiAdaptor::JsonClient.new(max_redirects: "1")
+      expect(client.get_json(urls[0])["a"]).to(eq(1))
+    end
+
+    [304, 305, 306].each do |status|
+      it "does not follow a #{status} response" do
+        stub_request(:get, urls[0]).to_return(status: status, headers: { "Location" => urls[1] })
+        expect { client.get_json(urls[0]) }.to(raise_error(ApiAdaptor::HTTPErrorResponse))
+        assert_not_requested(:get, urls[1])
+      end
+    end
+  end
 end
