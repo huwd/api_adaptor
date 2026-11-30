@@ -322,13 +322,6 @@ module ApiAdaptor
       )
     end
 
-    def with_ssl_options(method_params)
-      method_params.merge(
-        # This is the default value anyway, but we should probably be explicit
-        verify_ssl: OpenSSL::SSL::VERIFY_NONE
-      )
-    end
-
     # Header names are case-insensitive, and rest-client also accepts
     # symbols such as :proxy_authorization, so compare normalised names.
     def without_credential_headers(headers)
@@ -433,7 +426,6 @@ module ApiAdaptor
             method_params.delete(:password)
           end
 
-          method_params = with_ssl_options(method_params) if URI.parse(current_url).is_a? URI::HTTPS
           return ::RestClient::Request.execute(method_params)
         rescue RestClient::ExceptionWithResponse => e
           log_error_and_raise(loggable, "timeout", e, ApiAdaptor::TimedOutException) if e.is_a?(RestClient::Exceptions::Timeout)
