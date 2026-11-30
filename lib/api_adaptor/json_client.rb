@@ -486,6 +486,9 @@ module ApiAdaptor
           log_error_and_raise(loggable, "timeout", e, ApiAdaptor::TimedOutException)
         rescue URI::InvalidURIError => e
           log_error_and_raise(loggable, "invalid_uri", e, ApiAdaptor::InvalidUrl)
+        rescue RestClient::SSLCertificateNotVerified => e
+          log_error_and_raise(loggable, "ssl_verification_failed", e, ApiAdaptor::SSLVerificationError,
+                              "Could not verify the TLS certificate for #{current_url}: #{e.message}")
         rescue RestClient::Exception => e
           log_response_and_reraise(loggable, e.http_code, e)
         rescue Errno::ECONNRESET => e
