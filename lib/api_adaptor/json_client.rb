@@ -110,6 +110,11 @@ module ApiAdaptor
     # Default maximum number of redirects to follow
     DEFAULT_MAX_REDIRECTS = 3
 
+    # Request headers that carry credentials, in lower case. They are not
+    # sent to a different origin on redirect unless
+    # forward_auth_on_cross_origin_redirects is set.
+    CREDENTIAL_HEADERS = %w[authorization proxy-authorization cookie].freeze
+
     # Performs a GET request and returns the raw response
     #
     # @param url [String] The URL to request
@@ -324,6 +329,14 @@ module ApiAdaptor
       )
     end
 
+    # Header names are case-insensitive, and rest-client also accepts
+    # symbols such as :proxy_authorization, so compare normalised names.
+    def without_credential_headers(headers)
+      headers.reject do |name, _value|
+        CREDENTIAL_HEADERS.include?(name.to_s.downcase.tr("_", "-"))
+      end
+    end
+
     def max_redirects
       value = options.fetch(:max_redirects, DEFAULT_MAX_REDIRECTS)
       value = value.to_i
@@ -415,10 +428,7 @@ module ApiAdaptor
           include_auth = !cross_origin || forward_auth_on_cross_origin_redirects?
           method_params = with_auth_options(method_params) if include_auth
           unless include_auth
-            if method_params[:headers]
-              method_params[:headers].delete("Authorization")
-              method_params[:headers].delete("Proxy-Authorization")
-            end
+            method_params[:headers] = without_credential_headers(method_params[:headers])
             method_params.delete(:user)
             method_params.delete(:password)
           end

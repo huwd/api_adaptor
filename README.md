@@ -117,7 +117,7 @@ client.get_json("https://example.com/some/endpoint.json")
 Following redirects across origins can accidentally leak credentials (for example `Authorization` bearer tokens) to an unexpected host.
 To reduce risk:
 
-- By default, when the redirect target is cross-origin, `Authorization` is stripped and basic auth is not applied.
+- By default, when the redirect target is cross-origin, the `Authorization`, `Proxy-Authorization` and `Cookie` headers are removed, whatever their case, and basic auth is not applied.
 - To completely prevent cross-origin redirects, set `allow_cross_origin_redirects: false`.
 - Only set `forward_auth_on_cross_origin_redirects: true` if you fully trust the redirect target.
 
