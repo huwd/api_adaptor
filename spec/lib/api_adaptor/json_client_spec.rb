@@ -931,4 +931,58 @@ RSpec.describe ApiAdaptor::JsonClient do
       expect(log.string).to include('"status":"socket_error"')
     end
   end
+
+  describe "HTTP error responses" do
+    let(:url) { "http://some.endpoint/some.json" }
+
+    # raise_error(Class) also matches subclasses, so compare the class exactly.
+    {
+      400 => ApiAdaptor::HTTPBadRequest,
+      401 => ApiAdaptor::HTTPUnauthorized,
+      403 => ApiAdaptor::HTTPForbidden,
+      404 => ApiAdaptor::HTTPNotFound,
+      409 => ApiAdaptor::HTTPConflict,
+      410 => ApiAdaptor::HTTPGone,
+      413 => ApiAdaptor::HTTPPayloadTooLarge,
+      418 => ApiAdaptor::HTTPClientError,
+      422 => ApiAdaptor::HTTPUnprocessableEntity,
+      429 => ApiAdaptor::HTTPTooManyRequests,
+      499 => ApiAdaptor::HTTPClientError,
+      500 => ApiAdaptor::HTTPInternalServerError,
+      501 => ApiAdaptor::HTTPServerError,
+      502 => ApiAdaptor::HTTPBadGateway,
+      503 => ApiAdaptor::HTTPUnavailable,
+      504 => ApiAdaptor::HTTPGatewayTimeout,
+      599 => ApiAdaptor::HTTPServerError
+    }.each do |status, error_class|
+      it "raises exactly #{error_class} for #{status}" do
+        stub_request(:get, url).to_return(status: status, body: "")
+        expect { client.get_json(url) }.to(raise_error { |error| expect(error.class).to(eq(error_class)) })
+      end
+    end
+
+    it "raises exactly HTTPErrorResponse for a status outside 400 to 599" do
+      stub_request(:get, url).to_return(status: 304)
+      expect { client.get_json(url) }.to(raise_error { |error| expect(error.class).to(eq(ApiAdaptor::HTTPErrorResponse)) })
+    end
+
+    it "carries the status code, raw body, parsed details and URL" do
+      body = { "error" => { "message" => "nope" } }.to_json
+      stub_request(:get, url).to_return(status: 422, body: body)
+      expect { client.get_json(url) }.to(raise_error(ApiAdaptor::HTTPUnprocessableEntity) do |error|
+        expect(error.code).to(eq(422))
+        expect(error.http_body).to(eq(body))
+        expect(error.error_details).to(eq(JSON.parse(body)))
+        expect(error.message).to(eq("URL: #{url}\nResponse body:\n#{body}"))
+      end)
+    end
+
+    it "leaves error_details nil when the body is not JSON" do
+      stub_request(:get, url).to_return(status: 500, body: "<html>oops</html>")
+      expect { client.get_json(url) }.to(raise_error(ApiAdaptor::HTTPInternalServerError) do |error|
+        expect(error.error_details).to(be_nil)
+        expect(error.http_body).to(eq("<html>oops</html>"))
+      end)
+    end
+  end
 end
