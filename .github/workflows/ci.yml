@@ -36,3 +36,30 @@ jobs:
           GEM_FILE="$(ls -1 pkg/*.gem | head -n 1)"
           gem install "$GEM_FILE" --no-document
           ruby -r api_adaptor -e 'puts ApiAdaptor::VERSION'
+
+  mutant:
+    name: mutant (advisory)
+    # Mutation testing on the code a pull request changes. Advisory: a
+    # surviving mutation is reported here but does not block the merge.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # mutant --since compares against the base branch, so it needs history
+          fetch-depth: 0
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1.345.0
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+
+      - name: Run mutant on changed code
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bundle exec mutant run --since "origin/${BASE_REF}"
