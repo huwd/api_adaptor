@@ -26,6 +26,12 @@ module ApiAdaptor
   # Raised when a socket error occurs during the request
   class SocketErrorException < BaseError; end
 
+  # Raised when the server's TLS certificate cannot be verified, for example
+  # because it is self-signed, expired or issued for another host name
+  #
+  # @see JSONClient#initialize for the ssl_ca_file and verify_ssl options
+  class SSLVerificationError < BaseError; end
+
   # Base class for all HTTP 4xx and 5xx error responses
   #
   # Provides access to the HTTP status code, error details, and response body.

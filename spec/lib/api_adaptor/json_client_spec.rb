@@ -208,6 +208,15 @@ RSpec.describe ApiAdaptor::JsonClient do
         expect { client.get_json(url) }.to(raise_error(ApiAdaptor::SocketErrorException))
       end
 
+      it "raises SSLVerificationError and logs it if the certificate cannot be verified" do
+        url = "https://some.endpoint/some.json"
+        log = StringIO.new
+        client = ApiAdaptor::JsonClient.new(logger: Logger.new(log))
+        stub_request(:get, url).to_raise(RestClient::SSLCertificateNotVerified.new("certificate verify failed"))
+        expect { client.get_json(url) }.to raise_error(ApiAdaptor::SSLVerificationError, /some\.endpoint.*certificate verify failed/)
+        expect(log.string).to include("ssl_verification_failed")
+      end
+
       it "raises HTTPErrorResponse if RestClient raises ServerBrokeConnection" do
         url = "http://some.endpoint/some.json"
         stub_request(:get, url).to_raise(RestClient::ServerBrokeConnection)

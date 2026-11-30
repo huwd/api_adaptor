@@ -11,6 +11,7 @@
 ### Added
 - `ssl_ca_file:` option to trust a specific CA or self-signed certificate, for example a local test server's.
 - `verify_ssl: false` option to turn certificate verification off for local testing. The client logs a warning the first time it makes a request with it.
+- `ApiAdaptor::SSLVerificationError`, raised and logged when a server's certificate cannot be verified. Previously the underlying `RestClient::SSLCertificateNotVerified` escaped.
 
 ## [1.0.4] - 2026-08-31
 
