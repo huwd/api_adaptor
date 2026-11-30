@@ -56,6 +56,11 @@ module ApiAdaptor
     # @option options [Boolean] :forward_auth_on_cross_origin_redirects Forward auth headers on cross-origin redirects (default: false, security risk if enabled)
     # @option options [Boolean] :follow_non_get_redirects Follow redirects for POST/PUT/PATCH/DELETE (default: false, only 307/308 supported)
     # @option options [Logger] :logger Custom logger instance (default: NullLogger)
+    # @option options [String] :ssl_ca_file Path to a PEM file of CA certificates to trust for HTTPS,
+    #   for example a local test server's self-signed certificate (default: the system certificate store)
+    # @option options [Boolean] :verify_ssl Set to false to turn off TLS certificate verification.
+    #   For local test servers only: the client then accepts any certificate, and logs a warning.
+    #   Any other value leaves verification on (default: verification on)
     #
     # @raise [RuntimeError] If disable_timeout or negative timeout is provided
     #
@@ -330,6 +335,27 @@ module ApiAdaptor
       end
     end
 
+    # Take a hash of parameters for Request#execute; return a hash of
+    # parameters with any TLS options the caller set. Without options,
+    # rest-client verifies certificates against the system store.
+    def with_ssl_options(method_params)
+      ssl_options = {}
+      if options[:verify_ssl] == false
+        warn_verification_disabled
+        ssl_options[:verify_ssl] = OpenSSL::SSL::VERIFY_NONE
+      end
+      ssl_options[:ssl_ca_file] = options[:ssl_ca_file] if options[:ssl_ca_file]
+      method_params.merge(ssl_options)
+    end
+
+    def warn_verification_disabled
+      return if @warned_verification_disabled
+
+      logger.warn({ status: "tls_verification_disabled",
+                    message: "TLS certificate verification is turned off for this client (verify_ssl: false)" }.to_json)
+      @warned_verification_disabled = true
+    end
+
     def max_redirects
       value = options.fetch(:max_redirects, DEFAULT_MAX_REDIRECTS)
       value = value.to_i
@@ -426,6 +452,7 @@ module ApiAdaptor
             method_params.delete(:password)
           end
 
+          method_params = with_ssl_options(method_params) if URI.parse(current_url).is_a? URI::HTTPS
           return ::RestClient::Request.execute(method_params)
         rescue RestClient::ExceptionWithResponse => e
           log_error_and_raise(loggable, "timeout", e, ApiAdaptor::TimedOutException) if e.is_a?(RestClient::Exceptions::Timeout)
