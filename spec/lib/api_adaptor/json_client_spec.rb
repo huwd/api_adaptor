@@ -350,6 +350,52 @@ RSpec.describe ApiAdaptor::JsonClient do
         end
       end
 
+      describe "caller-supplied credential headers" do
+        let(:url) { "http://some.endpoint/some.json" }
+        let(:other_origin) { "http://some.other.endpoint/other.json" }
+        let(:same_origin) { "http://some.endpoint/other.json" }
+
+        def follow(client, target, headers)
+          stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => target })
+          stub_request(:get, target).to_return(body: "{\"a\": 1}", status: 200)
+          client.get_json(url, headers)
+        end
+
+        def sent_header?(target, name)
+          WebMock::RequestRegistry.instance.requested_signatures.hash.keys.any? do |request|
+            target_uri = URI.parse(target)
+            request.uri.host == target_uri.host && request.uri.path == target_uri.path &&
+              request.headers.to_h.any? { |key, _| key.casecmp?(name) }
+          end
+        end
+
+        ["Authorization", "authorization", "Proxy-Authorization", "proxy-authorization", "Cookie", "cookie",
+         :authorization, :proxy_authorization, :cookie].each do |name|
+          it "does not send #{name.inspect} to a different origin" do
+            follow(client, other_origin, { name => "secret" })
+            expect(sent_header?(other_origin, name.to_s.tr("_", "-"))).to be(false)
+          end
+        end
+
+        it "sends them to the same origin" do
+          follow(client, same_origin, { "authorization" => "secret", "Cookie" => "session=1" })
+          expect(sent_header?(same_origin, "authorization")).to be(true)
+          expect(sent_header?(same_origin, "cookie")).to be(true)
+        end
+
+        it "sends them to a different origin when forward_auth_on_cross_origin_redirects is set" do
+          client = ApiAdaptor::JsonClient.new(forward_auth_on_cross_origin_redirects: true)
+          follow(client, other_origin, { "authorization" => "secret", "Cookie" => "session=1" })
+          expect(sent_header?(other_origin, "authorization")).to be(true)
+          expect(sent_header?(other_origin, "cookie")).to be(true)
+        end
+
+        it "keeps other headers on a cross-origin redirect" do
+          follow(client, other_origin, { "X-Request-Id" => "abc" })
+          expect(sent_header?(other_origin, "x-request-id")).to be(true)
+        end
+      end
+
       it "keeps auth on same-origin redirects" do
         client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN")
         url = "http://some.endpoint/some.json"
