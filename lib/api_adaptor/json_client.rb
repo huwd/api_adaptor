@@ -342,23 +342,16 @@ module ApiAdaptor
       options.fetch(:forward_auth_on_cross_origin_redirects, false)
     end
 
-    def redirect_status_code?(code)
-      code.to_i >= 300 && code.to_i <= 399
-    end
+    # Redirects followed for GET and HEAD, and the subset that keeps the
+    # method and body, which is all that is followed for other methods.
+    GET_REDIRECT_CODES = [301, 302, 303, 307, 308].freeze
+    METHOD_PRESERVING_REDIRECT_CODES = [307, 308].freeze
 
     def follow_redirect_code?(method, code)
       code = code.to_i
-      return false unless redirect_status_code?(code)
-      return false if code == 304
-      return false if [305, 306].include?(code)
+      return GET_REDIRECT_CODES.include?(code) if %i[get head].include?(method)
 
-      if %i[get head].include?(method)
-        [301, 302, 303, 307, 308].include?(code)
-      else
-        return true if follow_non_get_redirects? && [307, 308].include?(code)
-
-        false
-      end
+      follow_non_get_redirects? && METHOD_PRESERVING_REDIRECT_CODES.include?(code)
     end
 
     def response_location(response)
@@ -422,11 +415,7 @@ module ApiAdaptor
           method_params = with_ssl_options(method_params) if URI.parse(current_url).is_a? URI::HTTPS
           return ::RestClient::Request.execute(method_params)
         rescue RestClient::ExceptionWithResponse => e
-          if e.is_a?(RestClient::Exceptions::Timeout)
-            logger.error loggable.merge(status: "timeout", error_message: e.message, error_class: e.class.name,
-                                        end_time: Time.now.to_f).to_json
-            raise ApiAdaptor::TimedOutException, e.message
-          end
+          log_error_and_raise(loggable, "timeout", e, ApiAdaptor::TimedOutException) if e.is_a?(RestClient::Exceptions::Timeout)
 
           status_code = (e.http_code || e.response&.code).to_i
 
@@ -440,15 +429,9 @@ module ApiAdaptor
             begin
               next_origin = origin_for(next_url)
             rescue URI::InvalidURIError => e
-              logger.error loggable.merge(status: "invalid_uri", error_message: e.message, error_class: e.class.name,
-                                          end_time: Time.now.to_f).to_json
-              raise ApiAdaptor::InvalidUrl, e.message
+              log_error_and_raise(loggable, "invalid_uri", e, ApiAdaptor::InvalidUrl)
             end
-            if next_origin != initial_origin && !allow_cross_origin_redirects?
-              loggable.merge!(status: status_code, end_time: Time.now.to_f, body: e.http_body)
-              logger.warn loggable.to_json
-              raise
-            end
+            log_response_and_reraise(loggable, status_code, e) if next_origin != initial_origin && !allow_cross_origin_redirects?
 
             raise ApiAdaptor::TooManyRedirects, "Too many redirects (max #{max_redirects}) while requesting #{url}" if redirects_followed >= max_redirects
 
@@ -458,39 +441,38 @@ module ApiAdaptor
             next
           end
 
-          loggable.merge!(status: status_code, end_time: Time.now.to_f, body: e.http_body)
-          logger.warn loggable.to_json
-          raise
+          log_response_and_reraise(loggable, status_code, e)
         rescue Errno::ECONNREFUSED => e
-          logger.error loggable.merge(status: "refused", error_message: e.message, error_class: e.class.name,
-                                      end_time: Time.now.to_f).to_json
-          raise ApiAdaptor::EndpointNotFound, "Could not connect to #{current_url}"
+          log_error_and_raise(loggable, "refused", e, ApiAdaptor::EndpointNotFound, "Could not connect to #{current_url}")
         rescue Timeout::Error => e
-          logger.error loggable.merge(status: "timeout", error_message: e.message, error_class: e.class.name,
-                                      end_time: Time.now.to_f).to_json
-          raise ApiAdaptor::TimedOutException, e.message
-        rescue RestClient::Exceptions::Timeout => e
-          logger.error loggable.merge(status: "timeout", error_message: e.message, error_class: e.class.name,
-                                      end_time: Time.now.to_f).to_json
-          raise ApiAdaptor::TimedOutException, e.message
+          # rest-client wraps timeouts raised while it transmits, which the
+          # ExceptionWithResponse rescue handles; this catches any others.
+          log_error_and_raise(loggable, "timeout", e, ApiAdaptor::TimedOutException)
         rescue URI::InvalidURIError => e
-          logger.error loggable.merge(status: "invalid_uri", error_message: e.message, error_class: e.class.name,
-                                      end_time: Time.now.to_f).to_json
-          raise ApiAdaptor::InvalidUrl, e.message
+          log_error_and_raise(loggable, "invalid_uri", e, ApiAdaptor::InvalidUrl)
         rescue RestClient::Exception => e
-          loggable.merge!(status: e.http_code, end_time: Time.now.to_f, body: e.http_body)
-          logger.warn loggable.to_json
-          raise
+          log_response_and_reraise(loggable, e.http_code, e)
         rescue Errno::ECONNRESET => e
-          logger.error loggable.merge(status: "connection_reset", error_message: e.message, error_class: e.class.name,
-                                      end_time: Time.now.to_f).to_json
-          raise ApiAdaptor::TimedOutException, e.message
+          log_error_and_raise(loggable, "connection_reset", e, ApiAdaptor::TimedOutException)
         rescue SocketError => e
-          logger.error loggable.merge(status: "socket_error", error_message: e.message, error_class: e.class.name,
-                                      end_time: Time.now.to_f).to_json
-          raise ApiAdaptor::SocketErrorException, e.message
+          log_error_and_raise(loggable, "socket_error", e, ApiAdaptor::SocketErrorException)
         end
       end
+    end
+
+    # Logs a failed request at error level and raises error_class in place
+    # of the low-level error.
+    def log_error_and_raise(loggable, status, error, error_class, message = error.message)
+      logger.error loggable.merge(status: status, error_message: error.message, error_class: error.class.name,
+                                  end_time: Time.now.to_f).to_json
+      raise error_class, message
+    end
+
+    # Logs an HTTP error response at warn level and raises the original
+    # rest-client error, which callers map to an ApiAdaptor error.
+    def log_response_and_reraise(loggable, status, error)
+      logger.warn loggable.merge(status: status, end_time: Time.now.to_f, body: error.http_body).to_json
+      raise error
     end
   end
 end
