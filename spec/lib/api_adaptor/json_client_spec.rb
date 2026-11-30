@@ -881,4 +881,54 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
     end
   end
+
+  describe "timeouts and connection errors" do
+    let(:url) { "http://some.endpoint/some.json" }
+    let(:log) { StringIO.new }
+    let(:client) { ApiAdaptor::JsonClient.new(logger: Logger.new(log)) }
+
+    it "passes the default 4 second timeout to rest-client for reads and connections" do
+      expect(RestClient::Request).to receive(:execute)
+        .with(hash_including(timeout: 4, open_timeout: 4))
+        .and_return(double(body: "{}", code: 200, headers: {}))
+      client.get_json(url)
+    end
+
+    it "passes a custom timeout to rest-client for reads and connections" do
+      client = ApiAdaptor::JsonClient.new(timeout: 10)
+      expect(RestClient::Request).to receive(:execute)
+        .with(hash_including(timeout: 10, open_timeout: 10))
+        .and_return(double(body: "{}", code: 200, headers: {}))
+      client.get_json(url)
+    end
+
+    it "raises TimedOutException for a 408 response" do
+      stub_request(:get, url).to_return(status: 408)
+      expect { client.get_json(url) }.to(raise_error(ApiAdaptor::TimedOutException))
+    end
+
+    it "raises TimedOutException and logs a read timeout" do
+      stub_request(:get, url).to_raise(RestClient::Exceptions::ReadTimeout)
+      expect { client.get_json(url) }.to(raise_error(ApiAdaptor::TimedOutException))
+      expect(log.string).to include('"status":"timeout"')
+    end
+
+    it "raises TimedOutException and logs a connection reset" do
+      stub_request(:get, url).to_raise(Errno::ECONNRESET)
+      expect { client.get_json(url) }.to(raise_error(ApiAdaptor::TimedOutException))
+      expect(log.string).to include('"status":"connection_reset"')
+    end
+
+    it "logs a refused connection and names the URL" do
+      stub_request(:get, url).to_raise(Errno::ECONNREFUSED)
+      expect { client.get_json(url) }.to(raise_error(ApiAdaptor::EndpointNotFound, "Could not connect to #{url}"))
+      expect(log.string).to include('"status":"refused"')
+    end
+
+    it "logs a socket error" do
+      stub_request(:get, url).to_raise(SocketError)
+      expect { client.get_json(url) }.to(raise_error(ApiAdaptor::SocketErrorException))
+      expect(log.string).to include('"status":"socket_error"')
+    end
+  end
 end
