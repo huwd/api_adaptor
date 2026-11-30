@@ -506,6 +506,54 @@ RSpec.describe ApiAdaptor::JsonClient do
         stub_request(:post, url).to_return(body: "{}", status: 302, headers: { "Location" => new_url })
         expect { client.post_json(url, {}) }.to(raise_error(ApiAdaptor::HTTPErrorResponse))
       end
+
+      it "does not follow 307 or 308 by default" do
+        url = "http://some.endpoint/some.json"
+        new_url = "http://some.endpoint/other.json"
+        stub_request(:post, new_url).to_return(body: "{\"a\": 1}", status: 200)
+        [307, 308].each do |status|
+          stub_request(:post, url).to_return(body: "{}", status: status, headers: { "Location" => new_url })
+          expect { client.post_json(url, {}) }.to(raise_error(ApiAdaptor::HTTPErrorResponse))
+        end
+        assert_not_requested(:post, new_url)
+      end
+
+      describe "with follow_non_get_redirects: true" do
+        let(:client) { ApiAdaptor::JsonClient.new(follow_non_get_redirects: true) }
+
+        it "follows 307 and 308, resending the same method and body" do
+          url = "http://some.endpoint/some.json"
+          new_url = "http://some.endpoint/other.json"
+          stub_request(:post, new_url).with(body: "{\"b\":2}").to_return(body: "{\"a\": 1}", status: 200)
+          [307, 308].each do |status|
+            stub_request(:post, url).to_return(body: "", status: status, headers: { "Location" => new_url })
+            expect(client.post_json(url, { "b" => 2 })["a"]).to(eq(1))
+          end
+          assert_requested(:post, new_url, body: "{\"b\":2}", times: 2)
+        end
+
+        it "still does not follow 301, 302 or 303" do
+          url = "http://some.endpoint/some.json"
+          new_url = "http://some.endpoint/other.json"
+          [301, 302, 303].each do |status|
+            stub_request(:post, url).to_return(body: "{}", status: status, headers: { "Location" => new_url })
+            expect { client.post_json(url, {}) }.to(raise_error(ApiAdaptor::HTTPErrorResponse))
+          end
+          assert_not_requested(:any, new_url)
+        end
+
+        it "applies the same opt-in to PUT, PATCH and DELETE" do
+          url = "http://some.endpoint/some.json"
+          new_url = "http://some.endpoint/other.json"
+          %i[put patch delete].each do |method|
+            stub_request(method, url).to_return(body: "", status: 307, headers: { "Location" => new_url })
+            stub_request(method, new_url).to_return(body: "{\"a\": 1}", status: 200)
+          end
+          expect(client.put_json(url, {})["a"]).to(eq(1))
+          expect(client.patch_json(url, {})["a"]).to(eq(1))
+          expect(client.delete_json(url)["a"]).to(eq(1))
+        end
+      end
     end
   end
 
