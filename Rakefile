@@ -16,3 +16,10 @@ YARD::Rake::YardocTask.new(:yard) do |t|
 end
 
 task default: %i[spec rubocop yard]
+
+desc "Run mutation testing (SINCE=<git ref> to mutate only code changed since that ref)"
+task :mutant do
+  args = %w[bundle exec mutant run]
+  args += ["--since", ENV["SINCE"]] if ENV["SINCE"]
+  sh(*args)
+end
