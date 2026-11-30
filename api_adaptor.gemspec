@@ -36,6 +36,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency "logger", ">= 1.6", "< 2.0"
   spec.add_dependency "rest-client", "~> 2.1"
 
+  spec.add_development_dependency "mutant-rspec", "~> 0.17"
   spec.add_development_dependency "rake", "~> 13.0"
   spec.add_development_dependency "redcarpet", "~> 3.6"
   spec.add_development_dependency "rspec", "~> 3.0"

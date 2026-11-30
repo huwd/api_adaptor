@@ -13,3 +13,6 @@
 
 # AI assistant files
 .claude/
+
+# mutant session data
+/.mutant/
