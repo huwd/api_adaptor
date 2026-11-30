@@ -71,6 +71,25 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
   end
 
+  describe "TLS certificate verification" do
+    let(:url) { "https://some.endpoint/some.json" }
+
+    it "leaves rest-client's VERIFY_PEER default in place for HTTPS requests" do
+      expect(RestClient::Request).to receive(:execute)
+        .with(hash_not_including(:verify_ssl))
+        .and_return(double(body: "{}", code: 200, headers: {}))
+      client.get_json(url)
+    end
+
+    it "never sends VERIFY_NONE by default" do
+      expect(RestClient::Request).to receive(:execute) do |params|
+        expect(params[:verify_ssl]).not_to eq(OpenSSL::SSL::VERIFY_NONE)
+        double(body: "{}", code: 200, headers: {})
+      end
+      client.get_json(url)
+    end
+  end
+
   describe "#get_json" do
     describe "client" do
       it "can set custom headers on gets" do

@@ -6,6 +6,7 @@
 ### Security
 - Cross-origin redirects now remove caller-supplied `Authorization` and `Proxy-Authorization` headers whatever their case. Previously only the exact spellings `Authorization` and `Proxy-Authorization` were removed, so a header passed as `authorization`, `proxy-authorization` or a symbol such as `:authorization` was sent to the redirect target.
 - Cross-origin redirects now also remove a caller-supplied `Cookie` header. Set `forward_auth_on_cross_origin_redirects: true` to keep sending credentials to the new origin.
+- HTTPS requests now verify the server's TLS certificate. Earlier versions passed `verify_ssl: OpenSSL::SSL::VERIFY_NONE` on every HTTPS request, so anyone able to intercept a connection could read bearer tokens and basic auth credentials, and alter responses. The override dated from rest-client 1.6, when `VERIFY_NONE` was the default; rest-client 1.7.0 made `VERIFY_PEER` the default in 2014. If you call a server whose certificate your system does not trust, requests now fail.
 
 ## [1.0.4] - 2026-08-31
 
