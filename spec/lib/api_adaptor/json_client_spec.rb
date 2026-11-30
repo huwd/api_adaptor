@@ -925,6 +925,13 @@ RSpec.describe ApiAdaptor::JsonClient do
       expect(log.string).to include('"status":"refused"')
     end
 
+    it "raises InvalidUrl and logs it when rest-client cannot parse the URL" do
+      # "a:b" parses as a URI, but rest-client prefixes http:// to it, and
+      # "http://a:b" has an invalid port.
+      expect { client.get_json("a:b") }.to(raise_error(ApiAdaptor::InvalidUrl))
+      expect(log.string).to include('"status":"invalid_uri"')
+    end
+
     it "logs a socket error" do
       stub_request(:get, url).to_raise(SocketError)
       expect { client.get_json(url) }.to(raise_error(ApiAdaptor::SocketErrorException))
