@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "api_adaptor/json_client"
+require "logger"
+require "stringio"
 
 RSpec.describe ApiAdaptor::JsonClient do
   let(:client) { ApiAdaptor::JsonClient.new }
@@ -318,6 +320,101 @@ RSpec.describe ApiAdaptor::JsonClient do
 
         assert_requested(:get, new_url) do |request|
           !request.headers.key?("Authorization")
+        end
+      end
+
+      it "strips basic auth across cross-origin redirects" do
+        client = ApiAdaptor::JsonClient.new(basic_auth: { user: "user", password: "password" })
+        url = "http://some.endpoint/some.json"
+        new_url = "http://some.other.endpoint/other.json"
+        stub_request(:get, url).with(basic_auth: %w[user password])
+                               .to_return(body: "", status: 307, headers: { "Location" => new_url })
+        stub_request(:get, new_url).to_return(body: "{\"a\": 1}", status: 200)
+
+        result = client.get_json(url)
+        expect(result["a"]).to(eq(1))
+
+        assert_requested(:get, new_url) do |request|
+          !request.headers.key?("Authorization")
+        end
+      end
+
+      it "keeps auth on same-origin redirects" do
+        client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN")
+        url = "http://some.endpoint/some.json"
+        new_url = "http://some.endpoint/other.json"
+        stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => new_url })
+        stub_request(:get, new_url).to_return(body: "{\"a\": 1}", status: 200)
+
+        client.get_json(url)
+
+        assert_requested(:get, new_url, headers: { "Authorization" => "Bearer SOME_BEARER_TOKEN" })
+      end
+
+      it "treats a change of scheme or port as cross-origin" do
+        client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN")
+        url = "http://some.endpoint/some.json"
+        other_port = "http://some.endpoint:8080/other.json"
+        stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => other_port })
+        stub_request(:get, other_port).to_return(body: "{\"a\": 1}", status: 200)
+
+        client.get_json(url)
+
+        assert_requested(:get, other_port) do |request|
+          !request.headers.key?("Authorization")
+        end
+
+        https_url = "https://some.endpoint:8443/secure.json"
+        stub_request(:get, "http://some.endpoint:8443/upgrade.json")
+          .to_return(body: "", status: 307, headers: { "Location" => https_url })
+        stub_request(:get, https_url).to_return(body: "{\"a\": 1}", status: 200)
+
+        client.get_json("http://some.endpoint:8443/upgrade.json")
+
+        assert_requested(:get, https_url) do |request|
+          !request.headers.key?("Authorization")
+        end
+      end
+
+      it "forwards auth across cross-origin redirects only when forward_auth_on_cross_origin_redirects is set" do
+        client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN",
+                                            forward_auth_on_cross_origin_redirects: true)
+        url = "http://some.endpoint/some.json"
+        new_url = "http://some.other.endpoint/other.json"
+        stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => new_url })
+        stub_request(:get, new_url).to_return(body: "{\"a\": 1}", status: 200)
+
+        client.get_json(url)
+
+        assert_requested(:get, new_url, headers: { "Authorization" => "Bearer SOME_BEARER_TOKEN" })
+      end
+
+      describe "with allow_cross_origin_redirects: false" do
+        let(:log) { StringIO.new }
+        let(:client) do
+          ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN",
+                                     allow_cross_origin_redirects: false,
+                                     logger: Logger.new(log))
+        end
+
+        it "refuses a cross-origin redirect without requesting the target" do
+          url = "http://some.endpoint/some.json"
+          new_url = "http://some.other.endpoint/other.json"
+          stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => new_url })
+          stub_request(:get, new_url).to_return(body: "{\"a\": 1}", status: 200)
+
+          expect { client.get_json(url) }.to(raise_error(ApiAdaptor::HTTPErrorResponse))
+          assert_not_requested(:get, new_url)
+          expect(log.string).to include("307")
+        end
+
+        it "still follows same-origin redirects" do
+          url = "http://some.endpoint/some.json"
+          new_url = "http://some.endpoint/other.json"
+          stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => new_url })
+          stub_request(:get, new_url).to_return(body: "{\"a\": 1}", status: 200)
+
+          expect(client.get_json(url)["a"]).to(eq(1))
         end
       end
 
