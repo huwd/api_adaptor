@@ -1,0 +1,12 @@
+# Mutation testing: https://github.com/mbj/mutant
+# Free for open-source projects; usage must be declared.
+usage: opensource
+integration:
+  name: rspec
+includes:
+  - lib
+requires:
+  - api_adaptor
+matcher:
+  subjects:
+    - ApiAdaptor*
