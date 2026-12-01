@@ -1,3 +1,8 @@
+## [Unreleased]
+
+### Removed
+- Removed the private `ApiAdaptor::Base#uri_encode` helper and the runtime dependency on `addressable`. Nothing in the gem called it, and it raised `NameError` unless the application had loaded Addressable itself. A subclass that needs to encode a value for a URL path can use `ERB::Util.url_encode`, which also escapes `/`, `?` and `#`.
+
 ## [1.0.4] - 2026-08-31
 
 ### Changed
