@@ -62,6 +62,13 @@ RSpec.describe ApiAdaptor::Response do
     end
   end
 
+  describe ".expires_at without a Date header" do
+    it "is nil even when max-age is set" do
+      mock_http_response = double(body: "A Response body", code: 200, headers: { cache_control: "max-age=900" })
+      expect(ApiAdaptor::Response.new(mock_http_response).expires_at).to be_nil
+    end
+  end
+
   describe ".expires_in" do
     it "should be seconds remaining from expiration time inferred from max-age" do
       cache_control_headers = { cache_control: "public, max-age=900" }
@@ -244,6 +251,84 @@ RSpec.describe ApiAdaptor::Response do
       it "should allow using dig to access nested keys" do
         skip unless RUBY_VERSION > "2.3"
         expect(@response.dig("details", "need_id")).to eq("1870")
+      end
+    end
+  end
+
+  describe ApiAdaptor::Response::CacheControl do
+    subject(:cache_control) { described_class.new(header) }
+
+    let(:header) { "public, Must-Revalidate, max-age=900, s-maxage = 60, r-maxage=30, no-cache" }
+
+    it "parses directives, lower-casing their names" do
+      expect(cache_control).to eq(
+        "public" => true, "must-revalidate" => true, "no-cache" => true,
+        "max-age" => "900", "s-maxage" => "60", "r-maxage" => "30"
+      )
+    end
+
+    it "reports the directives that are present" do
+      expect(cache_control.public?).to be(true)
+      expect(cache_control.must_revalidate?).to be(true)
+      expect(cache_control.no_cache?).to be(true)
+    end
+
+    it "reports nil for directives that are absent" do
+      expect(cache_control.private?).to be_nil
+      expect(cache_control.no_store?).to be_nil
+      expect(cache_control.proxy_revalidate?).to be_nil
+    end
+
+    context "with the other flags" do
+      let(:header) { "private, no-store, proxy-revalidate" }
+
+      it "reports them" do
+        expect(cache_control.private?).to be(true)
+        expect(cache_control.no_store?).to be(true)
+        expect(cache_control.proxy_revalidate?).to be(true)
+        expect(cache_control.public?).to be_nil
+        expect(cache_control.no_cache?).to be_nil
+        expect(cache_control.must_revalidate?).to be_nil
+      end
+    end
+
+    it "returns the ages as integers, under both names" do
+      expect(cache_control.max_age).to eq(900)
+      expect(cache_control.shared_max_age).to eq(60)
+      expect(cache_control.s_maxage).to eq(60)
+      expect(cache_control.reverse_max_age).to eq(30)
+      expect(cache_control.r_maxage).to eq(30)
+    end
+
+    context "with a max-age that is not a number" do
+      let(:header) { "max-age=abc" }
+
+      it "reads it as 0, so the response counts as already expired" do
+        expect(cache_control.max_age).to eq(0)
+      end
+    end
+
+    it "formats flags, then values, each sorted" do
+      expect(cache_control.to_s).to eq("must-revalidate, no-cache, public, max-age=900, r-maxage=30, s-maxage=60")
+    end
+
+    it "leaves out directives whose value is false or nil" do
+      cache_control["no-store"] = false
+      cache_control["private"] = nil
+      expect(cache_control.to_s).to eq("must-revalidate, no-cache, public, max-age=900, r-maxage=30, s-maxage=60")
+    end
+
+    [nil, ""].each do |empty|
+      context "with #{empty.inspect}" do
+        let(:header) { empty }
+
+        it "is empty, with no ages" do
+          expect(cache_control).to be_empty
+          expect(cache_control.to_s).to eq("")
+          expect(cache_control.max_age).to be_nil
+          expect(cache_control.shared_max_age).to be_nil
+          expect(cache_control.reverse_max_age).to be_nil
+        end
       end
     end
   end
