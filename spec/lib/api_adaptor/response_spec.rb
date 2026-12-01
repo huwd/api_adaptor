@@ -89,7 +89,7 @@ RSpec.describe ApiAdaptor::Response do
       mock_http_response = double(body: "A Response body", code: 200, headers: { date: Time.now.httpdate })
       response = ApiAdaptor::Response.new(mock_http_response)
 
-      expect(response.expires_at).to be_nil
+      expect(response.expires_in).to be_nil
     end
 
     it "should be nil in absence of Date header" do
@@ -97,7 +97,7 @@ RSpec.describe ApiAdaptor::Response do
       mock_http_response = double(body: "A Response body", code: 200, headers: cache_control_headers)
       response = ApiAdaptor::Response.new(mock_http_response)
 
-      expect(response.expires_at).to be_nil
+      expect(response.expires_in).to be_nil
     end
   end
 
