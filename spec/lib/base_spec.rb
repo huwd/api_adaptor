@@ -78,4 +78,34 @@ RSpec.describe ApiAdaptor::Base do
     api = ConcreteApi.new("http://bar", logger: another_logger)
     expect(api.client.logger).to eq another_logger
   end
+
+  describe "#get_list" do
+    let(:api) { ConcreteApi.new("http://example.com") }
+    let(:page1) { "http://example.com/items?page=1" }
+    let(:page2) { "http://example.com/items?page=2" }
+
+    before do
+      stub_request(:get, page1).to_return(
+        body: { "results" => [1, 2] }.to_json,
+        headers: { "Content-Type" => "application/json", "Link" => "<#{page2}>; rel=\"next\"" }
+      )
+      stub_request(:get, page2).to_return(
+        body: { "results" => [3] }.to_json,
+        headers: { "Content-Type" => "application/json" }
+      )
+    end
+
+    it "returns a ListResponse of the page's results" do
+      list = api.get_list(page1)
+      expect(list).to be_a(ApiAdaptor::ListResponse)
+      expect(list.results).to eq([1, 2])
+    end
+
+    it "fetches later pages through the same client" do
+      list = api.get_list(page1)
+      expect(list.next_page?).to be(true)
+      expect(list.with_subsequent_pages.to_a).to eq([1, 2, 3])
+      assert_requested(:get, page2, times: 1)
+    end
+  end
 end
