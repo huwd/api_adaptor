@@ -436,7 +436,7 @@ module ApiAdaptor
         rescue RestClient::ExceptionWithResponse => e
           log_error_and_raise(loggable, "timeout", e, TimedOutException) if e.is_a?(RestClient::Exceptions::Timeout)
 
-          status_code = e.http_code.to_i
+          status_code = e.http_code
 
           raise TimedOutException, e.message if status_code == 408
 
