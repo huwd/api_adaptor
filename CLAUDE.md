@@ -33,6 +33,7 @@ This guide is for AI assistants and human contributors working on api_adaptor. I
 bundle install              # Install dependencies
 bundle exec rspec           # Run tests
 bundle exec rubocop         # Run linter
+bundle exec bundle-audit check --update  # Check Gemfile.lock for known advisories
 bundle exec rake            # Run tests + linter + generate docs (default)
 ```
 
