@@ -78,3 +78,76 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: bundle exec mutant run --since "origin/${BASE_REF}"
+
+  quality:
+    name: quality
+    # Advisory: reports RubyCritic's score for this branch against the base
+    # branch, and methods debride finds nothing calls. It never fails the
+    # pull request; read the summary and the report, and judge.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # RubyCritic checks out the base branch to score it, so it needs history
+          fetch-depth: 0
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1.349.0
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+
+      # RubyCritic compares named branches, and the pull request is checked
+      # out on a detached HEAD.
+      - name: Name the branches to compare
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git switch --create rubycritic-head
+          git branch rubycritic-base "origin/${BASE_REF}"
+
+      - name: Compare with the base branch (RubyCritic)
+        run: bundle exec rubycritic lib --no-browser --branch rubycritic-base --format html
+
+      - name: Write RubyCritic summary
+        if: always()
+        run: |
+          if [ -f tmp/rubycritic/compare/build_details.txt ]; then
+            {
+              echo "### RubyCritic"
+              echo
+              sed 's/rubycritic-base/base/; s/rubycritic-head/this pull request/; s/$/  /' tmp/rubycritic/compare/build_details.txt
+              echo
+              echo "Advisory only. The HTML report is in the rubycritic artifact."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload RubyCritic report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rubycritic
+          path: tmp/rubycritic
+          retention-days: 14
+
+      # debride needs prism 1, which conflicts with the bundle's prism 2, so
+      # it is installed and run outside the bundle. Bump its version here
+      # by hand: Dependabot cannot see it.
+      - name: Find methods nothing calls (debride)
+        run: |
+          gem install debride --version 1.15.2 --no-document
+          debride --whitelist .debride-allowlist lib | tee debride.txt
+          {
+            echo "### debride"
+            echo
+            echo '```text'
+            cat debride.txt
+            echo '```'
+            echo
+            echo "Public API that only the gem's users call belongs in .debride-allowlist."
+          } >> "$GITHUB_STEP_SUMMARY"

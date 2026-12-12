@@ -60,6 +60,19 @@ file are the only ones it runs against `Foo#bar`, so they must cover
 it fully. Use `# mutant:disable - <reason>` above a method only for a
 truly equivalent mutation.
 
+### Code quality reports
+
+```bash
+gem install debride -v 1.15.2   # Once; it runs outside the bundle
+bundle exec rake quality         # RubyCritic smells and score, then debride
+```
+
+RubyCritic writes an HTML report to `tmp/rubycritic`. The advisory
+`quality` CI job compares a pull request's score with the base branch
+and lists debride's findings in the job summary; it never blocks a
+merge. Add public API that only the gem's users call to
+`.debride-allowlist`, and delete anything else debride finds.
+
 ### Coverage
 
 ```bash
