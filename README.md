@@ -199,6 +199,17 @@ client = ApiAdaptor::JsonClient.new(
 )
 ```
 
+### Response size limit
+
+The client reads at most 10 MB of a response body. A larger body raises `ApiAdaptor::ResponseTooLarge`, and the client stops reading as soon as it passes the limit, so a broken or hostile server cannot make it use unbounded memory. A `Content-Length` over the limit is refused before any of the body is read. The limit counts the body after gzip or deflate decoding, and it applies to error responses as well.
+
+Change the limit with `max_response_size:`, in bytes, or turn it off with `nil`:
+
+```ruby
+client = ApiAdaptor::JsonClient.new(max_response_size: 50 * 1024 * 1024)
+client = ApiAdaptor::JsonClient.new(max_response_size: nil)
+```
+
 ### Conventional usage
 
 An example of how to use this repository to bootstrap an API can be found in the [WikiData REST adaptor](https://github.com/huwd/wikidata_adaptor) it was built for.

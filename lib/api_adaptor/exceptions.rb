@@ -34,6 +34,13 @@ module ApiAdaptor
   # @see JSONClient#initialize for the ssl_ca_file and verify_ssl options
   class SSLVerificationError < BaseError; end
 
+  # Raised when a response body is larger than the client's
+  # max_response_size option allows. The client stops reading the body as
+  # soon as it passes the limit.
+  #
+  # @see JSONClient#initialize for the max_response_size option
+  class ResponseTooLarge < BaseError; end
+
   # Base class for all HTTP 4xx and 5xx error responses
   #
   # Provides access to the HTTP status code, error details, and response body.

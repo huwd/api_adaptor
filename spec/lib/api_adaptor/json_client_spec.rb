@@ -1382,4 +1382,111 @@ RSpec.describe ApiAdaptor::JsonClient do
       client.get_json("https://some.endpoint/some.json")
     end
   end
+
+  describe "response size limit" do
+    let(:url) { "http://some.endpoint/some.json" }
+    let(:log) { StringIO.new }
+
+    def log_entries
+      log.string.lines.filter_map { |line| line[/\{.*\}/] }.map { |json| JSON.parse(json) }
+    end
+
+    it "reads up to 10 MB by default" do
+      expect(RestClient::Request).to receive(:execute)
+        .with(hash_including(max_response_size: 10 * 1024 * 1024))
+        .and_return(double(body: "{}", code: 200, headers: {}))
+      ApiAdaptor::JsonClient.new.get_json(url)
+    end
+
+    it "accepts a body at the limit" do
+      stub_request(:get, url).to_return(status: 200, body: "[#{"1," * 9}1]")
+      expect(ApiAdaptor::JsonClient.new(max_response_size: 21).get_json(url).to_hash.size).to eq(10)
+    end
+
+    it "raises ResponseTooLarge and logs it for a body over the limit" do
+      stub_request(:get, url).to_return(status: 200, body: "x" * 101)
+      client = ApiAdaptor::JsonClient.new(max_response_size: 100, logger: Logger.new(log))
+      expect { client.get_json(url) }.to raise_error(
+        ApiAdaptor::ResponseTooLarge, "Response body is larger than max_response_size (100 bytes): it passed it"
+      )
+      expect(log_entries.last).to include("request_uri" => url, "status" => "response_too_large",
+                                          "error_class" => "ApiAdaptor::ResponseTooLarge")
+    end
+
+    it "applies the limit to error responses too" do
+      stub_request(:get, url).to_return(status: 404, body: "x" * 101)
+      expect { ApiAdaptor::JsonClient.new(max_response_size: 100).get_json(url) }
+        .to raise_error(ApiAdaptor::ResponseTooLarge)
+    end
+
+    it "applies the limit to get_raw" do
+      stub_request(:get, url).to_return(status: 200, body: "x" * 101)
+      expect { ApiAdaptor::JsonClient.new(max_response_size: 100).get_raw(url) }
+        .to raise_error(ApiAdaptor::ResponseTooLarge)
+    end
+
+    it "turns the limit off with max_response_size: nil" do
+      stub_request(:get, url).to_return(status: 200, body: "x" * 101)
+      expect(ApiAdaptor::JsonClient.new(max_response_size: nil).get_raw(url).body.size).to eq(101)
+    end
+
+    context "with a real server" do
+      # WebMock reads a real response's whole body before handing it on,
+      # which would hide whether the client stops reading early, so these
+      # examples run with WebMock's Net::HTTP patches removed.
+      around do |example|
+        WebMock.disable!
+        example.run
+      ensure
+        WebMock.enable!
+      end
+
+      # Serves one response, then closes. Returns the URL and the thread.
+      def serve(response)
+        server = TCPServer.new("127.0.0.1", 0)
+        thread = Thread.new do
+          conn = server.accept
+          nil while (line = conn.gets) && line != "\r\n"
+          response.call(conn)
+        rescue IOError, SystemCallError
+          nil
+        ensure
+          conn&.close
+          server.close
+        end
+        ["http://127.0.0.1:#{server.addr[1]}/", thread]
+      end
+
+      it "refuses a declared Content-Length over the limit without waiting for the body" do
+        url, thread = serve(lambda do |conn|
+          conn.write("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n")
+          sleep 5 # never sends the body
+        end)
+        client = ApiAdaptor::JsonClient.new(max_response_size: 1000, timeout: 2)
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+        expect { client.get_raw(url) }.to raise_error(ApiAdaptor::ResponseTooLarge, /declares 1000000 bytes/)
+        expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 1
+        thread.kill
+      end
+
+      it "stops reading a streamed body with no Content-Length once it passes the limit" do
+        sent = 0
+        url, thread = serve(lambda do |conn|
+          conn.write("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n")
+          # Far more than a socket buffer holds, so the writes can only all
+          # succeed if the client keeps reading.
+          5000.times do
+            conn.write("x" * 10_240)
+            sent += 10_240
+          end
+        end)
+        client = ApiAdaptor::JsonClient.new(max_response_size: 10 * 1024)
+
+        expect { client.get_raw(url) }.to raise_error(ApiAdaptor::ResponseTooLarge, /passed it/)
+        thread.join(2)
+        expect(sent).to be < 5000 * 10_240
+      end
+    end
+  end
 end
