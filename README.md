@@ -34,17 +34,24 @@ bundle exec yard server  # Preview at http://localhost:8808
 
 ## Releasing
 
-Publishing is handled by GitHub Actions when you push a version tag.
-
-- RubyGems publishing uses **Trusted Publishing (OIDC)** via `rubygems/release-gem`
-- Ensure `api_adaptor` is configured on RubyGems.org with this repository/workflow as a trusted publisher.
-- Bump `ApiAdaptor::VERSION` in `lib/api_adaptor/version.rb`.
-- Tag the release as `vX.Y.Z` (must match `ApiAdaptor::VERSION`) and push the tag:
+Merge the release pull request with the new version in `ApiAdaptor::VERSION`,
+`Gemfile.lock` and the first version heading in `CHANGELOG.md`. Once CI passes
+on `main`, run this from your clone.
 
 ```shell
-git tag v0.1.1
-git push origin v0.1.1
+bin/release
 ```
+
+The command fetches `origin/main`, reads the changelog at that commit, checks
+the gem version and pushes the matching tag. Use `bin/release --dry-run` to
+preview the tag and commit. Repeating the command for the same release commit
+leaves the existing tag in place.
+
+GitHub Actions tests the tagged commit and publishes the gem to RubyGems
+using Trusted Publishing. If the job fails during publishing, check whether
+RubyGems already lists the version before retrying.
+[Release workflow](https://github.com/huwd/api_adaptor/actions/workflows/release.yml) ·
+[Published versions](https://rubygems.org/gems/api_adaptor/versions)
 
 ## Usage
 
