@@ -4,6 +4,7 @@ AllCops:
   SuggestExtensions: false
 
 plugins:
+  - rubocop-performance
   - rubocop-yard
 
 Style/StringLiterals:
