@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Changed
+- `ApiAdaptor::Base.new` now raises `InvalidAPIURL` unless the endpoint is an `http` or `https` URL with a host. It previously accepted any string matching the RFC 3986 grammar, including `javascript:`, `file:` and `ftp:` URLs the client cannot use.
+
 ### Removed
 - Removed the private `ApiAdaptor::Base#uri_encode` helper and the runtime dependency on `addressable`. Nothing in the gem called it, and it raised `NameError` unless the application had loaded Addressable itself. A subclass that needs to encode a value for a URL path can use `ERB::Util.url_encode`, which also escapes `/`, `?` and `#`.
 
