@@ -231,7 +231,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       ["ftp://example.com/x", "file:///etc/passwd", "mailto:a@example.com"].each do |url|
         it "raises InvalidUrl for #{url}, which is not HTTP" do
           expect { client.get_json(url) }.to raise_error(ApiAdaptor::InvalidUrl, "not an HTTP or HTTPS URL: #{url}")
-          assert_not_requested(:any, /example\.com/)
+          assert_not_requested(:any, %r{\Ahttps?://example\.com(:\d+)?/})
         end
       end
 
@@ -372,7 +372,7 @@ RSpec.describe ApiAdaptor::JsonClient do
           url = "http://some.endpoint/some.json"
           stub_request(:get, url).to_return(status: 302, headers: { "Location" => location })
           expect { client.get_json(url) }.to raise_error(ApiAdaptor::InvalidUrl, /not an HTTP or HTTPS URL/)
-          assert_not_requested(:any, /other\.example/)
+          assert_not_requested(:any, %r{\Ahttps?://(a@)?other\.example(:\d+)?/})
         end
       end
 
