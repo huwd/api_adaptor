@@ -272,14 +272,14 @@ module ApiAdaptor
     # additional_headers: headers to set on the request (in addition to the default ones)
     # create_response: optional block to instantiate a custom response object
     #                  from the Net::HTTPResponse
-    def do_json_request(method, url, params = nil, additional_headers = {}, &create_response)
+    def do_json_request(method, url, params, additional_headers, &create_response)
       begin
         additional_headers = additional_headers.merge(self.class.json_body_headers) if params
-        response = do_request(method, url, (params.to_json if params), additional_headers)
+        response = do_request(method, url, params&.to_json, additional_headers)
       rescue RestClient::Exception => e
         # Attempt to parse the body as JSON if possible
         error_details = begin
-          e.http_body ? JSON.parse(e.http_body) : nil
+          JSON.parse(e.http_body) if e.http_body
         rescue JSON::ParserError
           nil
         end
@@ -287,8 +287,7 @@ module ApiAdaptor
       end
 
       # If no custom response is given, just instantiate Response
-      create_response ||= proc { |r| Response.new(r) }
-      create_response.call(response)
+      create_response ? create_response.call(response) : Response.new(response)
     end
 
     # Take a hash of parameters for Request#execute; return a hash of

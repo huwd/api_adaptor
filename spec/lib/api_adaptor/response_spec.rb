@@ -97,6 +97,24 @@ RSpec.describe ApiAdaptor::Response do
       end
     end
 
+    context "part-way through a second" do
+      let(:date) { Time.utc(2026, 1, 1, 12, 0, 0) }
+
+      around { |example| Timecop.freeze(date + 60.5) { example.run } }
+
+      def expires_in(headers)
+        ApiAdaptor::Response.new(double(body: "{}", code: 200, headers: headers.merge(date: date.httpdate))).expires_in
+      end
+
+      it "counts whole seconds elapsed for max-age" do
+        expect(expires_in(cache_control: "max-age=900")).to eql(840)
+      end
+
+      it "counts whole seconds remaining for Expires" do
+        expect(expires_in(expires: (date + 900).httpdate)).to eql(840)
+      end
+    end
+
     it "should be seconds remaining from expiration time inferred from Expires header" do
       cache_headers = { cache_control: "public", expires: (Time.now + 900).httpdate }
       headers = cache_headers.merge(date: Time.now.httpdate)

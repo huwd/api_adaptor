@@ -162,10 +162,10 @@ module ApiAdaptor
       options = options.merge(endpoint_url: endpoint_url)
       raise InvalidAPIURL unless endpoint_url.nil? || http_url?(endpoint_url)
 
-      base_options = { logger: ApiAdaptor::Base.logger }
-      default_options = base_options.merge(ApiAdaptor::Base.default_options || {})
+      base_options = { logger: Base.logger }
+      default_options = base_options.merge(Base.default_options || {})
       @options = default_options.merge(options)
-      self.endpoint = options[:endpoint_url]
+      self.endpoint = endpoint_url
     end
 
     # Constructs a URL for a given slug with query parameters

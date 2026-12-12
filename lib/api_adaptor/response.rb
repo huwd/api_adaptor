@@ -208,9 +208,11 @@ module ApiAdaptor
       return unless date
 
       if cache_control.max_age
-        cache_control.max_age - (Time.now.utc - date).to_i
+        # HTTP dates are whole seconds, so these round towards the
+        # response's own clock: elapsed time down, remaining time up.
+        cache_control.max_age - (Time.now - date).floor
       elsif (expires = header_time(:expires))
-        expires.to_i - Time.now.utc.to_i
+        (expires - Time.now).ceil
       end
     end
 
