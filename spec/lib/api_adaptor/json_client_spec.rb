@@ -1413,6 +1413,33 @@ RSpec.describe ApiAdaptor::JsonClient do
                                           "error_class" => "ApiAdaptor::ResponseTooLarge")
     end
 
+    it "accepts a declared Content-Length at the limit" do
+      stub_request(:get, url).to_return(status: 200, body: "x" * 100, headers: { "Content-Length" => "100" })
+      expect(ApiAdaptor::JsonClient.new(max_response_size: 100).get_raw(url).body.size).to eq(100)
+    end
+
+    it "refuses a declared Content-Length over the limit" do
+      stub_request(:get, url).to_return(status: 200, body: "x" * 101, headers: { "Content-Length" => "101" })
+      expect { ApiAdaptor::JsonClient.new(max_response_size: 100).get_raw(url) }.to raise_error(
+        ApiAdaptor::ResponseTooLarge, "Response body is larger than max_response_size (100 bytes): it declares 101 bytes"
+      )
+    end
+
+    # ApiAdaptor::LimitedRequest is private, but these pin down how it
+    # behaves for the rest-client options JsonClient does not use. Its
+    # specs live here so mutant runs all the size-limit specs against it.
+    it "reads the whole body through LimitedRequest when no limit is given" do
+      stub_request(:get, url).to_return(status: 200, body: "x" * 50)
+      expect(ApiAdaptor::LimitedRequest.execute(method: :get, url:).body).to eq("x" * 50)
+    end
+
+    it "hands the body LimitedRequest read to a block_response" do
+      stub_request(:get, url).to_return(status: 200, body: "x" * 50)
+      seen = nil
+      ApiAdaptor::LimitedRequest.execute(method: :get, url:, max_response_size: 100, block_response: ->(r) { seen = r.body })
+      expect(seen).to eq("x" * 50)
+    end
+
     it "applies the limit to error responses too" do
       stub_request(:get, url).to_return(status: 404, body: "x" * 101)
       expect { ApiAdaptor::JsonClient.new(max_response_size: 100).get_json(url) }

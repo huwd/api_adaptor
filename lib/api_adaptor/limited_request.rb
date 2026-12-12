@@ -21,7 +21,7 @@ module ApiAdaptor
 
     # rest-client always passes a block here: the one that reads the body,
     # or the caller's :block_response.
-    def net_http_do_request(http, req, body = nil, &block)
+    def net_http_do_request(http, req, body, &block)
       limit = args[:max_response_size]
       return super if limit.nil?
 
@@ -32,8 +32,8 @@ module ApiAdaptor
     end
 
     def read_limited_body(response, limit)
-      declared = response["content-length"]
-      raise_too_large(limit, "declares #{declared} bytes") if declared && declared.to_i > limit
+      declared = response.content_length
+      raise_too_large(limit, "declares #{declared} bytes") if declared && declared > limit
 
       body = +""
       response.read_body do |chunk|
