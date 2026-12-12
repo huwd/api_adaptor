@@ -322,7 +322,7 @@ module ApiAdaptor
       method_params.merge(
         headers: default_headers
                  .merge(method_params[:headers] || {})
-                 .merge(ApiAdaptor::Headers.headers)
+                 .merge(Headers.headers)
                  .merge(additional_headers)
       )
     end
@@ -408,7 +408,7 @@ module ApiAdaptor
     def redirect_origin(url, loggable)
       origin_for(url)
     rescue URI::InvalidURIError => e
-      log_error_and_raise(loggable, "invalid_uri", e, ApiAdaptor::InvalidUrl)
+      log_error_and_raise(loggable, "invalid_uri", e, InvalidUrl)
     end
 
     def refuse_redirect_to?(origin, initial_origin)
@@ -424,7 +424,7 @@ module ApiAdaptor
       initial_origin = begin
         origin_for(url)
       rescue URI::InvalidURIError => e
-        raise ApiAdaptor::InvalidUrl, e.message
+        raise InvalidUrl, e.message
       end
 
       loop do
@@ -453,23 +453,23 @@ module ApiAdaptor
           end
 
           method_params = with_ssl_options(method_params) if URI.parse(current_url).is_a? URI::HTTPS
-          return ::RestClient::Request.execute(method_params)
+          return RestClient::Request.execute(method_params)
         rescue RestClient::ExceptionWithResponse => e
-          log_error_and_raise(loggable, "timeout", e, ApiAdaptor::TimedOutException) if e.is_a?(RestClient::Exceptions::Timeout)
+          log_error_and_raise(loggable, "timeout", e, TimedOutException) if e.is_a?(RestClient::Exceptions::Timeout)
 
           status_code = e.http_code.to_i
 
-          raise ApiAdaptor::TimedOutException, e.message if status_code == 408
+          raise TimedOutException, e.message if status_code == 408
 
           if follow_redirect_code?(current_method.to_sym, status_code)
             location = response_location(e.response)
-            raise ApiAdaptor::RedirectLocationMissing, "Redirect response missing Location header for #{current_url}" if location.to_s.strip.empty?
+            raise RedirectLocationMissing, "Redirect response missing Location header for #{current_url}" if location.to_s.strip.empty?
 
             next_url = resolve_location(current_url, location)
             next_origin = redirect_origin(next_url, loggable)
             log_response_and_reraise(loggable, status_code, e) if refuse_redirect_to?(next_origin, initial_origin)
 
-            raise ApiAdaptor::TooManyRedirects, "Too many redirects (max #{max_redirects}) while requesting #{url}" if redirects_followed >= max_redirects
+            raise TooManyRedirects, "Too many redirects (max #{max_redirects}) while requesting #{url}" if redirects_followed >= max_redirects
 
             redirects_followed += 1
             current_url = next_url
@@ -479,22 +479,22 @@ module ApiAdaptor
 
           log_response_and_reraise(loggable, status_code, e)
         rescue Errno::ECONNREFUSED => e
-          log_error_and_raise(loggable, "refused", e, ApiAdaptor::EndpointNotFound, "Could not connect to #{current_url}")
+          log_error_and_raise(loggable, "refused", e, EndpointNotFound, "Could not connect to #{current_url}")
         rescue Timeout::Error => e
           # rest-client wraps timeouts raised while it transmits, which the
           # ExceptionWithResponse rescue handles; this catches any others.
-          log_error_and_raise(loggable, "timeout", e, ApiAdaptor::TimedOutException)
+          log_error_and_raise(loggable, "timeout", e, TimedOutException)
         rescue URI::InvalidURIError => e
-          log_error_and_raise(loggable, "invalid_uri", e, ApiAdaptor::InvalidUrl)
+          log_error_and_raise(loggable, "invalid_uri", e, InvalidUrl)
         rescue RestClient::SSLCertificateNotVerified => e
-          log_error_and_raise(loggable, "ssl_verification_failed", e, ApiAdaptor::SSLVerificationError,
+          log_error_and_raise(loggable, "ssl_verification_failed", e, SSLVerificationError,
                               "Could not verify the TLS certificate for #{current_url}: #{e.message}")
         rescue RestClient::Exception => e
           log_response_and_reraise(loggable, e.http_code, e)
         rescue Errno::ECONNRESET => e
-          log_error_and_raise(loggable, "connection_reset", e, ApiAdaptor::TimedOutException)
+          log_error_and_raise(loggable, "connection_reset", e, TimedOutException)
         rescue SocketError => e
-          log_error_and_raise(loggable, "socket_error", e, ApiAdaptor::SocketErrorException)
+          log_error_and_raise(loggable, "socket_error", e, SocketErrorException)
         end
       end
     end
