@@ -6,6 +6,7 @@ require_relative "null_logger"
 require_relative "headers"
 require_relative "response"
 require_relative "redaction"
+require_relative "limited_request"
 
 require "rest-client"
 
@@ -68,6 +69,8 @@ module ApiAdaptor
     # @option options [Array<String>] :redact_params Query parameter names to redact in logged URLs
     #   and exception messages, in addition to {Redaction::SENSITIVE_PARAM_PARTS} and
     #   {Redaction::SENSITIVE_PARAM_NAMES}
+    # @option options [Integer, nil] :max_response_size Largest response body to read, in bytes.
+    #   A larger one raises ResponseTooLarge. nil turns the limit off (default: 10 MB)
     #
     # @raise [RuntimeError] If disable_timeout or negative timeout is provided
     #
@@ -121,6 +124,9 @@ module ApiAdaptor
 
     # Default maximum number of redirects to follow
     DEFAULT_MAX_REDIRECTS = 3
+
+    # Default largest response body the client reads, in bytes (10 MB)
+    DEFAULT_MAX_RESPONSE_SIZE = 10 * 1024 * 1024
 
     # Request headers that carry credentials, in lower case. They are not
     # sent to a different origin on redirect unless
@@ -429,7 +435,8 @@ module ApiAdaptor
         method_params = {
           method: current_method,
           url: current_url,
-          max_redirects: 0
+          max_redirects: 0,
+          max_response_size: options.fetch(:max_response_size, DEFAULT_MAX_RESPONSE_SIZE)
         }
         method_params[:payload] = current_params
         method_params = with_timeout(method_params)
@@ -447,7 +454,7 @@ module ApiAdaptor
           end
 
           method_params = with_ssl_options(method_params) if URI.parse(current_url).instance_of?(URI::HTTPS)
-          return RestClient::Request.execute(method_params)
+          return LimitedRequest.execute(method_params)
         rescue RestClient::ExceptionWithResponse => e
           log_error_and_raise(loggable, "timeout", e, TimedOutException) if e.is_a?(RestClient::Exceptions::Timeout)
 
@@ -471,6 +478,8 @@ module ApiAdaptor
           end
 
           log_response_and_reraise(loggable, status_code, e)
+        rescue ResponseTooLarge => e
+          log_error_and_raise(loggable, "response_too_large", e, ResponseTooLarge)
         rescue Errno::ECONNREFUSED => e
           log_error_and_raise(loggable, "refused", e, EndpointNotFound, "Could not connect to #{current_url}")
         rescue Timeout::Error => e

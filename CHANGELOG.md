@@ -4,6 +4,7 @@
 - `ApiAdaptor::Base.new` now raises `InvalidAPIURL` unless the endpoint is an `http` or `https` URL with a host. It previously accepted any string matching the RFC 3986 grammar, including `javascript:`, `file:` and `ftp:` URLs the client cannot use.
 - Logged URLs and exception messages now redact credentials: a `user:password@` part, and the values of query parameters whose names suggest a secret, such as `api_key`, `access_token`, `signature` or `password`. Set `redact_params:` to redact more names. Callers that parse `request_uri` from the logs will see `[REDACTED]` in place of those values.
 - Error response bodies in log entries and in `HTTPErrorResponse` messages are now cut to their first 500 bytes, with a note of the full length. Set `max_logged_body_size:` to change the limit, `0` to leave bodies out, or `nil` for the old behaviour. `HTTPErrorResponse#http_body` still has the whole body.
+- Response bodies over 10 MB now raise `ApiAdaptor::ResponseTooLarge` instead of being read into memory. Set `max_response_size:` to a larger number of bytes, or to `nil` to turn the limit off, if you fetch larger responses.
 
 ### Removed
 - Removed the private `ApiAdaptor::Base#uri_encode` helper and the runtime dependency on `addressable`. Nothing in the gem called it, and it raised `NameError` unless the application had loaded Addressable itself. A subclass that needs to encode a value for a URL path can use `ERB::Util.url_encode`, which also escapes `/`, `?` and `#`.
@@ -26,6 +27,7 @@
 - `ApiAdaptor::SSLVerificationError`, raised and logged when a server's certificate cannot be verified. Previously the underlying `RestClient::SSLCertificateNotVerified` escaped.
 
 - `ApiAdaptor::Redaction`, which redacts credentials in URLs and shortens response bodies. The client uses it for everything it logs and every exception message it builds.
+- `max_response_size:` option and `ApiAdaptor::ResponseTooLarge`. The client refuses a `Content-Length` over the limit before reading, and stops reading a body as soon as it passes the limit.
 ## [1.0.4] - 2026-08-31
 
 ### Changed
