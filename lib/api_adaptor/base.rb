@@ -151,7 +151,7 @@ module ApiAdaptor
     # @param endpoint_url [String, nil] Base URL for the API
     # @param options [Hash] Configuration options (see JSONClient#initialize for details)
     #
-    # @raise [InvalidAPIURL] If endpoint_url is invalid
+    # @raise [InvalidAPIURL] If endpoint_url is not an http or https URL with a host
     #
     # @example Basic initialization
     #   client = Base.new("https://api.example.com")
@@ -160,7 +160,7 @@ module ApiAdaptor
     #   client = Base.new("https://api.example.com", bearer_token: "abc123")
     def initialize(endpoint_url = nil, options = {})
       options = options.merge(endpoint_url: endpoint_url)
-      raise InvalidAPIURL if !endpoint_url.nil? && endpoint_url !~ URI::RFC3986_Parser::RFC3986_URI
+      raise InvalidAPIURL unless endpoint_url.nil? || http_url?(endpoint_url)
 
       base_options = { logger: ApiAdaptor::Base.logger }
       default_options = base_options.merge(ApiAdaptor::Base.default_options || {})
@@ -200,6 +200,13 @@ module ApiAdaptor
     end
 
     private
+
+    def http_url?(url)
+      uri = URI.parse(url)
+      uri.is_a?(URI::HTTP) && !uri.host.to_s.empty?
+    rescue URI::InvalidURIError
+      false
+    end
 
     attr_accessor :endpoint
 

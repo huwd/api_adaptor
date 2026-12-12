@@ -65,6 +65,16 @@ RSpec.describe ApiAdaptor::Base do
     expect { ConcreteApi.new("invalid-url") }.to raise_error(ApiAdaptor::Base::InvalidAPIURL)
   end
 
+  ["javascript:alert(1)", "file:///etc/passwd", "ftp://example.com/", "http://", "http://exa mple.com"].each do |url|
+    it "rejects #{url.inspect} as an endpoint" do
+      expect { ConcreteApi.new(url) }.to raise_error(ApiAdaptor::Base::InvalidAPIURL)
+    end
+  end
+
+  it "accepts an https endpoint" do
+    expect { ConcreteApi.new("https://api.example.com/v1") }.not_to raise_error
+  end
+
   it "should set json client logger to own logger by default" do
     api = ConcreteApi.new("http://bar")
     expect(api.client.logger).to eq described_class.logger
