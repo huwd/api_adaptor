@@ -173,6 +173,32 @@ client = ApiAdaptor::JsonClient.new(verify_ssl: false)
 
 Only `false` turns verification off; any other value leaves it on.
 
+### Logging
+
+Pass a `Logger` to see what the client does. It writes one JSON object per line:
+
+| Entry | Level | Fields |
+| ----- | ----- | ------ |
+| A request starts | debug | `request_uri`, `start_time`, `action: "start"` |
+| The server returns an error status | warn | `request_uri`, `start_time`, `end_time`, `status` (the HTTP status, or `null` if there is none), `body` |
+| The request fails before a response, for example a refused connection, a timeout or an invalid URL | error | `request_uri`, `start_time`, `end_time`, `status` (such as `"refused"`, `"timeout"` or `"invalid_uri"`), `error_class`, `error_message` |
+| `verify_ssl: false` is used, once for each client | warn | `status: "tls_verification_disabled"`, `message` |
+
+Times are seconds since the Unix epoch, as floats.
+
+Logs and error trackers are often readable by more people than an API's credentials, so the client keeps credentials and large bodies out of them:
+
+- **URLs are redacted.** In `request_uri`, `error_message` and exception messages, a `user:password@` part and the values of sensitive query parameters become `[REDACTED]`. A parameter is sensitive if its name contains `token`, `secret`, `passw`, `signature`, `credential`, `session`, `auth` or `apikey` (or `api_key` or `api-key`), or is exactly `key`, `sig` or `code`, ignoring case. Add your own names with `redact_params:`.
+- **Response bodies are shortened.** The `body` field, and the response body in an `HTTPErrorResponse` message, keep the first 500 bytes and say how long the body was. Set `max_logged_body_size:` to change the limit, to `0` to leave the body out, or to `nil` to keep all of it. `HTTPErrorResponse#http_body` and `#error_details` always have the whole body.
+
+```ruby
+client = ApiAdaptor::JsonClient.new(
+  logger: Logger.new($stdout),
+  redact_params: ["tenant_id"],
+  max_logged_body_size: 200
+)
+```
+
 ### Conventional usage
 
 An example of how to use this repository to bootstrap an API can be found in the [WikiData REST adaptor](https://github.com/huwd/wikidata_adaptor) it was built for.

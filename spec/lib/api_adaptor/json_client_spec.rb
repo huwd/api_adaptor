@@ -1241,6 +1241,91 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
   end
 
+  describe "credentials and bodies in logs and errors" do
+    let(:url) { "http://bob:hunter2@some.endpoint/some.json?api_key=secret&page=2" }
+    let(:redacted) { "http://[REDACTED]@some.endpoint/some.json?api_key=[REDACTED]&page=2" }
+    # rest-client sends user:password@ as a Basic auth header, so the
+    # request it makes has no userinfo in its URL.
+    let(:sent_url) { "http://some.endpoint/some.json?api_key=secret&page=2" }
+    let(:log) { StringIO.new }
+    let(:client) { ApiAdaptor::JsonClient.new(logger: Logger.new(log)) }
+
+    def log_entries
+      log.string.lines.filter_map { |line| line[/\{.*\}/] }.map { |json| JSON.parse(json) }
+    end
+
+    it "logs request URLs with credentials redacted" do
+      stub_request(:get, sent_url).to_return(status: 200, body: "{}")
+      client.get_json(url)
+      expect(log_entries.first["request_uri"]).to eq(redacted)
+      expect(log.string).not_to include("secret", "hunter2")
+    end
+
+    it "redacts credentials in exception messages that name the URL" do
+      stub_request(:get, sent_url).to_raise(Errno::ECONNREFUSED)
+      expect { client.get_json(url) }.to raise_error(ApiAdaptor::EndpointNotFound, "Could not connect to #{redacted}")
+    end
+
+    it "redacts credentials in the error message of an unparseable URL" do
+      bad_url = "http://some endpoint/x?token=secret"
+      expect { client.get_json(bad_url) }.to raise_error(ApiAdaptor::InvalidUrl) do |error|
+        expect(error.message).not_to include("secret")
+      end
+      expect(log.string).not_to include("secret")
+    end
+
+    it "redacts the URL in the message of an HTTP error" do
+      stub_request(:get, sent_url).to_return(status: 404, body: "nope")
+      expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPNotFound, "URL: #{redacted}\nResponse body:\nnope")
+    end
+
+    it "redacts extra query parameters named in redact_params" do
+      client = ApiAdaptor::JsonClient.new(logger: Logger.new(log), redact_params: ["tenant"])
+      stub_request(:get, "http://some.endpoint/x?tenant=acme").to_return(status: 200, body: "{}")
+      client.get_json("http://some.endpoint/x?tenant=acme")
+      expect(log_entries.first["request_uri"]).to eq("http://some.endpoint/x?tenant=[REDACTED]")
+    end
+
+    context "with a long error body" do
+      let(:url) { "http://some.endpoint/some.json" }
+      let(:body) { "x" * 600 }
+
+      before { stub_request(:get, url).to_return(status: 500, body: body) }
+
+      it "logs only the first 500 bytes by default" do
+        expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPInternalServerError)
+        expect(log_entries.last["body"]).to eq("#{"x" * 500}... (600 bytes in total)")
+      end
+
+      it "puts only the first 500 bytes in the exception message, and all of it in http_body" do
+        expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPInternalServerError) do |error|
+          expect(error.message).to eq("URL: #{url}\nResponse body:\n#{"x" * 500}... (600 bytes in total)")
+          expect(error.http_body).to eq(body)
+        end
+      end
+
+      it "leaves the body out when max_logged_body_size is 0" do
+        client = ApiAdaptor::JsonClient.new(logger: Logger.new(log), max_logged_body_size: 0)
+        expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPInternalServerError) do |error|
+          expect(error.message).to eq("URL: #{url}\nResponse body:\n")
+        end
+        expect(log_entries.last).to include("body" => nil)
+      end
+
+      it "keeps the whole body when max_logged_body_size is nil" do
+        client = ApiAdaptor::JsonClient.new(logger: Logger.new(log), max_logged_body_size: nil)
+        expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPInternalServerError)
+        expect(log_entries.last["body"]).to eq(body)
+      end
+
+      it "applies the same limit to get_raw errors" do
+        expect { client.get_raw(url) }.to raise_error(ApiAdaptor::HTTPInternalServerError) do |error|
+          expect(error.message).to end_with("... (600 bytes in total)")
+        end
+      end
+    end
+  end
+
   describe "request options passed to rest-client" do
     def ok_response
       double(body: "{}", code: 200, headers: {})
