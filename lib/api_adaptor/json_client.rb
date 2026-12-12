@@ -270,7 +270,7 @@ module ApiAdaptor
     def do_raw_request(method, url, params = nil)
       do_request(method, url, params)
     rescue RestClient::Exception => e
-      raise build_specific_http_error(e, redact(url), nil, max_body_size: max_logged_body_size)
+      raise build_specific_http_error(e, redact(url), max_body_size: max_logged_body_size)
     end
 
     # method: the symbolic name of the method to use, e.g. :get, :post
@@ -404,7 +404,7 @@ module ApiAdaptor
     # The absolute URL and origin of a redirect target, or InvalidUrl if
     # the Location header does not resolve against the current URL.
     def redirect_target(current_url, location, loggable)
-      next_url = URI.join(current_url, location).to_s
+      next_url = String(URI.join(current_url, location))
       [next_url, origin_for(next_url)]
     rescue URI::Error => e
       log_error_and_raise(loggable, "invalid_uri", e, InvalidUrl)
@@ -414,11 +414,11 @@ module ApiAdaptor
       origin != initial_origin && !allow_cross_origin_redirects?
     end
 
-    def do_request(method, url, params = nil, additional_headers = {})
+    def do_request(method, url, params, additional_headers = {})
       current_method = method
       current_url = url
       current_params = params
-      redirects_followed = 0
+      redirects_left = max_redirects
       initial_origin = nil
 
       loop do
@@ -438,7 +438,7 @@ module ApiAdaptor
         begin
           current_origin = origin_for(current_url)
           initial_origin ||= current_origin
-          cross_origin = current_origin != initial_origin
+          cross_origin = !current_origin.eql?(initial_origin)
           include_auth = !cross_origin || forward_auth_on_cross_origin_redirects?
           if include_auth
             method_params = with_auth_options(method_params)
@@ -446,25 +446,25 @@ module ApiAdaptor
             method_params[:headers] = without_credential_headers(method_params.fetch(:headers))
           end
 
-          method_params = with_ssl_options(method_params) if URI.parse(current_url).is_a? URI::HTTPS
+          method_params = with_ssl_options(method_params) if URI.parse(current_url).instance_of?(URI::HTTPS)
           return RestClient::Request.execute(method_params)
         rescue RestClient::ExceptionWithResponse => e
           log_error_and_raise(loggable, "timeout", e, TimedOutException) if e.is_a?(RestClient::Exceptions::Timeout)
 
           status_code = e.http_code
 
-          raise TimedOutException, e.message if status_code == 408
+          raise TimedOutException, e if status_code == 408
 
           if follow_redirect_code?(current_method, status_code)
             location = response_location(e.response)
-            raise RedirectLocationMissing, "Redirect response missing Location header for #{redact(current_url)}" if location.to_s.strip.empty?
+            raise RedirectLocationMissing, "Redirect response missing Location header for #{redact(current_url)}" unless location.to_s.match?(/\S/)
 
             next_url, next_origin = redirect_target(current_url, location, loggable)
             log_response_and_reraise(loggable, status_code, e) if refuse_redirect_to?(next_origin, initial_origin)
 
-            raise TooManyRedirects, "Too many redirects (max #{max_redirects}) while requesting #{redact(url)}" if redirects_followed >= max_redirects
+            raise TooManyRedirects, "Too many redirects (max #{max_redirects}) while requesting #{redact(url)}" if redirects_left.zero?
 
-            redirects_followed += 1
+            redirects_left -= 1
             current_url = next_url
 
             next
@@ -481,7 +481,7 @@ module ApiAdaptor
           log_error_and_raise(loggable, "invalid_uri", e, InvalidUrl)
         rescue RestClient::SSLCertificateNotVerified => e
           log_error_and_raise(loggable, "ssl_verification_failed", e, SSLVerificationError,
-                              "Could not verify the TLS certificate for #{current_url}: #{e.message}")
+                              "Could not verify the TLS certificate for #{current_url}: #{e}")
         rescue RestClient::Exception => e
           log_response_and_reraise(loggable, e.http_code, e)
         rescue Errno::ECONNRESET => e
@@ -505,7 +505,8 @@ module ApiAdaptor
     def log_response_and_reraise(loggable, status, error)
       body = Redaction.truncate_body(error.http_body, max_logged_body_size)
       logger.warn loggable.merge(status: status, end_time: Time.now.to_f, body: body).to_json
-      raise error
+      # Called from the rescue in do_request, so this re-raises error.
+      raise
     end
   end
 end

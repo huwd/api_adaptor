@@ -1241,6 +1241,16 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
   end
 
+  describe "redirects for HEAD requests" do
+    # No public method makes a HEAD request yet, so this goes through
+    # do_request to pin down that HEAD redirects are followed like GET.
+    it "follows them" do
+      stub_request(:head, "http://some.endpoint/a").to_return(status: 302, headers: { "Location" => "/b" })
+      stub_request(:head, "http://some.endpoint/b").to_return(status: 200)
+      expect(ApiAdaptor::JsonClient.new.send(:do_request, :head, "http://some.endpoint/a", nil).code).to eq(200)
+    end
+  end
+
   describe "credentials and bodies in logs and errors" do
     let(:url) { "http://bob:hunter2@some.endpoint/some.json?api_key=secret&page=2" }
     let(:redacted) { "http://[REDACTED]@some.endpoint/some.json?api_key=[REDACTED]&page=2" }
@@ -1277,6 +1287,26 @@ RSpec.describe ApiAdaptor::JsonClient do
     it "redacts the URL in the message of an HTTP error" do
       stub_request(:get, sent_url).to_return(status: 404, body: "nope")
       expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPNotFound, "URL: #{redacted}\nResponse body:\nnope")
+    end
+
+    it "redacts the URL in the message of an HTTP error from get_raw" do
+      stub_request(:get, sent_url).to_return(status: 404, body: "nope")
+      expect { client.get_raw(url) }.to raise_error(ApiAdaptor::HTTPNotFound, "URL: #{redacted}\nResponse body:\nnope")
+    end
+
+    it "redacts the URL in the message of a redirect with no Location" do
+      stub_request(:get, sent_url).to_return(status: 302)
+      expect { client.get_json(url) }.to raise_error(
+        ApiAdaptor::RedirectLocationMissing, "Redirect response missing Location header for #{redacted}"
+      )
+    end
+
+    it "redacts the URL in the message of too many redirects" do
+      client = ApiAdaptor::JsonClient.new(logger: Logger.new(log), max_redirects: 0)
+      stub_request(:get, sent_url).to_return(status: 302, headers: { "Location" => "/next" })
+      expect { client.get_json(url) }.to raise_error(
+        ApiAdaptor::TooManyRedirects, "Too many redirects (max 0) while requesting #{redacted}"
+      )
     end
 
     it "redacts extra query parameters named in redact_params" do
