@@ -39,7 +39,7 @@ module ApiAdaptor
     #   redact, matched exactly and ignoring case
     # @return [String, nil] The text with credentials replaced by [REDACTED]
     def self.redact(text, extra_params = [])
-      return text if text.nil?
+      return if text.nil?
 
       extra = extra_params.map { |name| name.to_s.downcase }
       text.gsub(%r{(://)[^/?#@\s"']+@}, "\\1#{REDACTED}@")
