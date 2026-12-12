@@ -5,11 +5,11 @@ require "logger"
 require "stringio"
 
 RSpec.describe ApiAdaptor::JsonClient do
-  let(:client) { ApiAdaptor::JsonClient.new }
+  let(:client) { described_class.new }
 
   describe "client" do
     it "can use basic auth" do
-      client = ApiAdaptor::JsonClient.new(basic_auth: { user: "user", password: "password" })
+      client = described_class.new(basic_auth: { user: "user", password: "password" })
       stub_request(:put, "http://some.endpoint/some.json").with(basic_auth: %w[user password]).to_return(
         body: "{\"a\":1}", status: 200
       )
@@ -18,8 +18,8 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "can use bearer token" do
-      client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN")
-      expected_headers = ApiAdaptor::JsonClient.default_request_with_json_body_headers.merge(
+      client = described_class.new(bearer_token: "SOME_BEARER_TOKEN")
+      expected_headers = described_class.default_request_with_json_body_headers.merge(
         "Authorization" => "Bearer SOME_BEARER_TOKEN"
       )
       stub_request(:put, "http://some.other.endpoint/some.json").with(headers: expected_headers).to_return(
@@ -29,18 +29,18 @@ RSpec.describe ApiAdaptor::JsonClient do
       expect(response["a"]).to(eq(2))
     end
 
-    it "should raise error if attempting to disable timeout" do
-      expect { ApiAdaptor::JsonClient.new(disable_timeout: true) }.to(raise_error(RuntimeError))
-      expect { ApiAdaptor::JsonClient.new(timeout: -1) }.to(raise_error(RuntimeError))
+    it "raises error if attempting to disable timeout" do
+      expect { described_class.new(disable_timeout: true) }.to(raise_error(RuntimeError))
+      expect { described_class.new(timeout: -1) }.to(raise_error(RuntimeError))
     end
 
-    it "should default to using null logger" do
+    it "defaults to using null logger" do
       expect(client.logger).to be_an_instance_of(ApiAdaptor::NullLogger)
     end
 
-    it "should use custom logger specified in options" do
+    it "uses custom logger specified in options" do
       custom_logger = double("custom-logger")
-      client = ApiAdaptor::JsonClient.new(logger: custom_logger)
+      client = described_class.new(logger: custom_logger)
       expect(client.logger).to eq(custom_logger)
     end
 
@@ -48,7 +48,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       ApiAdaptor::Headers.set_header(:x_request_id, "12345")
       ApiAdaptor::Headers.set_header(:x_original_url, "http://example.com")
       stub_request(:get, "http://some.other.endpoint/some.json").to_return(status: 200)
-      ApiAdaptor::JsonClient.new.get_json("http://some.other.endpoint/some.json")
+      described_class.new.get_json("http://some.other.endpoint/some.json")
       assert_requested(:get, %r{/some.json}) do |request|
         (request.headers["X-Request-Id"] == "12345") and (request.headers["X-Original-Url"] == "http://example.com")
       end
@@ -57,7 +57,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     it "does not send blank headers set through ApiAdaptor::Headers" do
       ApiAdaptor::Headers.set_header(:x_authenticated_user, "")
       stub_request(:get, "http://some.other.endpoint/some.json").to_return(status: 200)
-      ApiAdaptor::JsonClient.new.get_json("http://some.other.endpoint/some.json")
+      described_class.new.get_json("http://some.other.endpoint/some.json")
       assert_requested(:get, %r{/some.json}) do |request|
         !request.headers.key?("X-Authenticated-User")
       end
@@ -66,14 +66,14 @@ RSpec.describe ApiAdaptor::JsonClient do
     it "does not add Content-Type to the caller's headers when sending a body" do
       stub_request(:post, "http://some.other.endpoint/some.json").to_return(status: 200, body: "{}")
       headers = { "HEADER-A" => "A" }
-      ApiAdaptor::JsonClient.new.post_json("http://some.other.endpoint/some.json", { a: 1 }, headers)
+      described_class.new.post_json("http://some.other.endpoint/some.json", { a: 1 }, headers)
       expect(headers).to(eq("HEADER-A" => "A"))
     end
 
     it "additional headers passed in do not get modified" do
       stub_request(:get, "http://some.other.endpoint/some.json").to_return(status: 200)
       headers = { "HEADER-A" => "A" }
-      ApiAdaptor::JsonClient.new.get_json("http://some.other.endpoint/some.json", headers)
+      described_class.new.get_json("http://some.other.endpoint/some.json", headers)
       expect(headers).to(eq("HEADER-A" => "A"))
     end
   end
@@ -98,7 +98,7 @@ RSpec.describe ApiAdaptor::JsonClient do
 
     context "with verify_ssl: false" do
       let(:log) { StringIO.new }
-      let(:client) { ApiAdaptor::JsonClient.new(verify_ssl: false, logger: Logger.new(log)) }
+      let(:client) { described_class.new(verify_ssl: false, logger: Logger.new(log)) }
 
       it "turns verification off" do
         expect(RestClient::Request).to receive(:execute)
@@ -122,7 +122,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "keeps verification on for values other than false" do
-      client = ApiAdaptor::JsonClient.new(verify_ssl: "false")
+      client = described_class.new(verify_ssl: "false")
       expect(RestClient::Request).to receive(:execute)
         .with(hash_not_including(:verify_ssl))
         .and_return(double(body: "{}", code: 200, headers: {}))
@@ -130,7 +130,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "passes ssl_ca_file through to rest-client" do
-      client = ApiAdaptor::JsonClient.new(ssl_ca_file: "/path/to/ca.pem")
+      client = described_class.new(ssl_ca_file: "/path/to/ca.pem")
       expect(RestClient::Request).to receive(:execute)
         .with(hash_including(ssl_ca_file: "/path/to/ca.pem"))
         .and_return(double(body: "{}", code: 200, headers: {}))
@@ -142,8 +142,8 @@ RSpec.describe ApiAdaptor::JsonClient do
     describe "client" do
       it "can set custom headers on gets" do
         stub_request(:get, "http://some.other.endpoint/some.json").to_return(status: 200)
-        ApiAdaptor::JsonClient.new.get_json("http://some.other.endpoint/some.json", "HEADER-A" => "B",
-                                                                                    "HEADER-C" => "D")
+        described_class.new.get_json("http://some.other.endpoint/some.json", "HEADER-A" => "B",
+                                                                             "HEADER-C" => "D")
         assert_requested(:get, %r{/some.json}) do |request|
           headers_with_uppercase_names = request.headers.transform_keys(&:upcase)
           (headers_with_uppercase_names["HEADER-A"] == "B") and (headers_with_uppercase_names["HEADER-C"] == "D")
@@ -154,13 +154,13 @@ RSpec.describe ApiAdaptor::JsonClient do
         url = "http://some.endpoint/some.json"
         stub_request(:get, url)
         client.get_json(url)
-        assert_requested(:get, url, headers: ApiAdaptor::JsonClient.default_request_headers)
+        assert_requested(:get, url, headers: described_class.default_request_headers)
         assert_requested(:get, url) { |req| !req.headers.key?("Content-Type") && req.body.to_s.empty? }
       end
     end
 
     describe "when things go well" do
-      it "should fetch and parse json into response" do
+      it "fetches and parse json into response" do
         url = "http://some.endpoint/some.json"
         stub_request(:get, url).to_return(body: "{}", status: 200)
         expect(client.get_json(url).class).to(eq(ApiAdaptor::Response))
@@ -218,7 +218,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       it "raises SSLVerificationError and logs it if the certificate cannot be verified" do
         url = "https://some.endpoint/some.json"
         log = StringIO.new
-        client = ApiAdaptor::JsonClient.new(logger: Logger.new(log))
+        client = described_class.new(logger: Logger.new(log))
         stub_request(:get, url).to_raise(RestClient::SSLCertificateNotVerified.new("certificate verify failed"))
         expect { client.get_json(url) }.to raise_error(ApiAdaptor::SSLVerificationError, /some\.endpoint.*certificate verify failed/)
         expect(log.string).to include("ssl_verification_failed")
@@ -376,7 +376,7 @@ RSpec.describe ApiAdaptor::JsonClient do
 
       it "raises InvalidUrl and logs it when Location is not a valid URL" do
         log = StringIO.new
-        client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN", logger: Logger.new(log))
+        client = described_class.new(bearer_token: "SOME_BEARER_TOKEN", logger: Logger.new(log))
         url = "http://some.endpoint/some.json"
         stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => "http://exa mple.com/x" })
 
@@ -398,7 +398,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
 
       it "strips bearer auth across cross-origin redirects" do
-        client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN")
+        client = described_class.new(bearer_token: "SOME_BEARER_TOKEN")
         url = "http://some.endpoint/some.json"
         new_url = "http://some.other.endpoint/other.json"
         stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => new_url })
@@ -417,7 +417,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
 
       it "strips basic auth across cross-origin redirects" do
-        client = ApiAdaptor::JsonClient.new(basic_auth: { user: "user", password: "password" })
+        client = described_class.new(basic_auth: { user: "user", password: "password" })
         url = "http://some.endpoint/some.json"
         new_url = "http://some.other.endpoint/other.json"
         stub_request(:get, url).with(basic_auth: %w[user password])
@@ -466,7 +466,7 @@ RSpec.describe ApiAdaptor::JsonClient do
         end
 
         it "sends them to a different origin when forward_auth_on_cross_origin_redirects is set" do
-          client = ApiAdaptor::JsonClient.new(forward_auth_on_cross_origin_redirects: true)
+          client = described_class.new(forward_auth_on_cross_origin_redirects: true)
           follow(client, other_origin, { "authorization" => "secret", "Cookie" => "session=1" })
           expect(sent_header?(other_origin, "authorization")).to be(true)
           expect(sent_header?(other_origin, "cookie")).to be(true)
@@ -479,7 +479,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
 
       it "keeps auth on same-origin redirects" do
-        client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN")
+        client = described_class.new(bearer_token: "SOME_BEARER_TOKEN")
         url = "http://some.endpoint/some.json"
         new_url = "http://some.endpoint/other.json"
         stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => new_url })
@@ -491,7 +491,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
 
       it "treats a change of scheme or port as cross-origin" do
-        client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN")
+        client = described_class.new(bearer_token: "SOME_BEARER_TOKEN")
         url = "http://some.endpoint/some.json"
         other_port = "http://some.endpoint:8080/other.json"
         stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => other_port })
@@ -516,8 +516,8 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
 
       it "forwards auth across cross-origin redirects only when forward_auth_on_cross_origin_redirects is set" do
-        client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN",
-                                            forward_auth_on_cross_origin_redirects: true)
+        client = described_class.new(bearer_token: "SOME_BEARER_TOKEN",
+                                     forward_auth_on_cross_origin_redirects: true)
         url = "http://some.endpoint/some.json"
         new_url = "http://some.other.endpoint/other.json"
         stub_request(:get, url).to_return(body: "", status: 307, headers: { "Location" => new_url })
@@ -531,9 +531,9 @@ RSpec.describe ApiAdaptor::JsonClient do
       describe "with allow_cross_origin_redirects: false" do
         let(:log) { StringIO.new }
         let(:client) do
-          ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN",
-                                     allow_cross_origin_redirects: false,
-                                     logger: Logger.new(log))
+          described_class.new(bearer_token: "SOME_BEARER_TOKEN",
+                              allow_cross_origin_redirects: false,
+                              logger: Logger.new(log))
         end
 
         it "refuses a cross-origin redirect without requesting the target" do
@@ -557,7 +557,7 @@ RSpec.describe ApiAdaptor::JsonClient do
         end
       end
 
-      it "should handle infinite 302 redirects" do
+      it "handles infinite 302 redirects" do
         url = "http://some.endpoint/some.json"
         redirect = { body: "", status: 302, headers: { "Location" => url } }
         failure = ->(_request) { flunk("Request called too many times") }
@@ -565,7 +565,7 @@ RSpec.describe ApiAdaptor::JsonClient do
         expect { client.get_json(url) }.to(raise_error(ApiAdaptor::TooManyRedirects))
       end
 
-      it "should handle mutual 302 redirects" do
+      it "handles mutual 302 redirects" do
         first_url = "http://some.endpoint/some.json"
         second_url = "http://some.endpoint/some-other.json"
         first_redirect = { body: "", status: 302, headers: { "Location" => second_url } }
@@ -582,8 +582,8 @@ RSpec.describe ApiAdaptor::JsonClient do
     describe "client" do
       it "can set custom headers on gets" do
         stub_request(:post, "http://some.other.endpoint/some.json").to_return(status: 200)
-        ApiAdaptor::JsonClient.new.post_json("http://some.other.endpoint/some.json", {}, "HEADER-A" => "B",
-                                                                                         "HEADER-C" => "D")
+        described_class.new.post_json("http://some.other.endpoint/some.json", {}, "HEADER-A" => "B",
+                                                                                  "HEADER-C" => "D")
         assert_requested(:post, %r{/some.json}) do |request|
           headers_with_uppercase_names = request.headers.transform_keys(&:upcase)
           (headers_with_uppercase_names["HEADER-A"] == "B") and (headers_with_uppercase_names["HEADER-C"] == "D")
@@ -594,7 +594,7 @@ RSpec.describe ApiAdaptor::JsonClient do
         url = "http://some.endpoint/some.json"
         stub_request(:post, url)
         client.post_json(url)
-        assert_requested(:post, url, headers: ApiAdaptor::JsonClient.default_request_with_json_body_headers)
+        assert_requested(:post, url, headers: described_class.default_request_with_json_body_headers)
       end
     end
 
@@ -658,7 +658,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
 
       describe "with follow_non_get_redirects: true" do
-        let(:client) { ApiAdaptor::JsonClient.new(follow_non_get_redirects: true) }
+        let(:client) { described_class.new(follow_non_get_redirects: true) }
 
         it "follows 307 and 308, resending the same method and body" do
           url = "http://some.endpoint/some.json"
@@ -700,8 +700,8 @@ RSpec.describe ApiAdaptor::JsonClient do
     describe "client" do
       it "can set custom headers on puts" do
         stub_request(:put, "http://some.other.endpoint/some.json").to_return(status: 200)
-        ApiAdaptor::JsonClient.new.put_json("http://some.other.endpoint/some.json", {}, "HEADER-A" => "B",
-                                                                                        "HEADER-C" => "D")
+        described_class.new.put_json("http://some.other.endpoint/some.json", {}, "HEADER-A" => "B",
+                                                                                 "HEADER-C" => "D")
         assert_requested(:put, %r{/some.json}) do |request|
           headers_with_uppercase_names = request.headers.transform_keys(&:upcase)
           (headers_with_uppercase_names["HEADER-A"] == "B") and (headers_with_uppercase_names["HEADER-C"] == "D")
@@ -714,7 +714,7 @@ RSpec.describe ApiAdaptor::JsonClient do
         client.put_json(url, {})
 
         expect(a_request(:put, url)
-          .with(headers: ApiAdaptor::JsonClient.default_request_with_json_body_headers)).to have_been_made
+          .with(headers: described_class.default_request_with_json_body_headers)).to have_been_made
       end
     end
 
@@ -729,7 +729,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     describe "encoding" do
-      it "JSON encodes the payload " do
+      it "JSON encodes the payload" do
         url = "http://some.endpoint/some.json"
         payload = { a: 1 }
         stub_request(:put, url).with(body: payload.to_json).to_return(body: "{}", status: 200)
@@ -774,8 +774,8 @@ RSpec.describe ApiAdaptor::JsonClient do
     describe "client" do
       it "can set custom headers on patches" do
         stub_request(:patch, "http://some.other.endpoint/some.json").to_return(status: 200)
-        ApiAdaptor::JsonClient.new.patch_json("http://some.other.endpoint/some.json", {}, "HEADER-A" => "B",
-                                                                                          "HEADER-C" => "D")
+        described_class.new.patch_json("http://some.other.endpoint/some.json", {}, "HEADER-A" => "B",
+                                                                                   "HEADER-C" => "D")
         assert_requested(:patch, %r{/some.json}) do |request|
           headers_with_uppercase_names = request.headers.transform_keys(&:upcase)
           (headers_with_uppercase_names["HEADER-A"] == "B") and (headers_with_uppercase_names["HEADER-C"] == "D")
@@ -789,7 +789,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       client.patch_json(url, {})
 
       expect(a_request(:patch, url)
-        .with(headers: ApiAdaptor::JsonClient.default_request_with_json_body_headers)).to have_been_made
+        .with(headers: described_class.default_request_with_json_body_headers)).to have_been_made
     end
   end
 
@@ -804,7 +804,7 @@ RSpec.describe ApiAdaptor::JsonClient do
   end
 
   describe "encoding" do
-    it "JSON encodes the payload " do
+    it "JSON encodes the payload" do
       url = "http://some.endpoint/some.json"
       payload = { a: 1 }
       stub_request(:patch, url).with(body: payload.to_json).to_return(body: "{}", status: 200)
@@ -848,8 +848,8 @@ RSpec.describe ApiAdaptor::JsonClient do
     describe "client" do
       it "can set custom headers on deletes" do
         stub_request(:delete, "http://some.other.endpoint/some.json").to_return(status: 200)
-        ApiAdaptor::JsonClient.new.delete_json("http://some.other.endpoint/some.json", {}, "HEADER-A" => "B",
-                                                                                           "HEADER-C" => "D")
+        described_class.new.delete_json("http://some.other.endpoint/some.json", {}, "HEADER-A" => "B",
+                                                                                    "HEADER-C" => "D")
         assert_requested(:delete, %r{/some.json}) do |request|
           headers_with_uppercase_names = request.headers.transform_keys(&:upcase)
           (headers_with_uppercase_names["HEADER-A"] == "B") and (headers_with_uppercase_names["HEADER-C"] == "D")
@@ -860,7 +860,7 @@ RSpec.describe ApiAdaptor::JsonClient do
         url = "http://some.endpoint/some.json"
         stub_request(:delete, url)
         client.delete_json(url)
-        assert_requested(:delete, url, headers: ApiAdaptor::JsonClient.default_request_headers)
+        assert_requested(:delete, url, headers: described_class.default_request_headers)
       end
     end
 
@@ -969,14 +969,14 @@ RSpec.describe ApiAdaptor::JsonClient do
 
     it "follows exactly max_redirects redirects" do
       chain(2)
-      client = ApiAdaptor::JsonClient.new(max_redirects: 2)
+      client = described_class.new(max_redirects: 2)
       expect(client.get_json(urls[0])["a"]).to(eq(1))
       urls[0..2].each { |url| assert_requested(:get, url, times: 1) }
     end
 
     it "raises TooManyRedirects on the next redirect, without requesting its target" do
       chain(3)
-      client = ApiAdaptor::JsonClient.new(max_redirects: 2)
+      client = described_class.new(max_redirects: 2)
       expect { client.get_json(urls[0]) }.to(raise_error(ApiAdaptor::TooManyRedirects, /max 2/))
       urls[0..2].each { |url| assert_requested(:get, url, times: 1) }
       assert_not_requested(:get, urls[3])
@@ -990,14 +990,14 @@ RSpec.describe ApiAdaptor::JsonClient do
 
     it "treats a negative max_redirects as 0" do
       chain(1)
-      client = ApiAdaptor::JsonClient.new(max_redirects: -1)
+      client = described_class.new(max_redirects: -1)
       expect { client.get_json(urls[0]) }.to(raise_error(ApiAdaptor::TooManyRedirects, /max 0/))
       assert_not_requested(:get, urls[1])
     end
 
     it "accepts max_redirects as a string" do
       chain(1)
-      client = ApiAdaptor::JsonClient.new(max_redirects: "1")
+      client = described_class.new(max_redirects: "1")
       expect(client.get_json(urls[0])["a"]).to(eq(1))
     end
 
@@ -1013,7 +1013,7 @@ RSpec.describe ApiAdaptor::JsonClient do
   describe "timeouts and connection errors" do
     let(:url) { "http://some.endpoint/some.json" }
     let(:log) { StringIO.new }
-    let(:client) { ApiAdaptor::JsonClient.new(logger: Logger.new(log)) }
+    let(:client) { described_class.new(logger: Logger.new(log)) }
 
     it "passes the default 4 second timeout to rest-client for reads and connections" do
       expect(RestClient::Request).to receive(:execute)
@@ -1023,7 +1023,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "passes a custom timeout to rest-client for reads and connections" do
-      client = ApiAdaptor::JsonClient.new(timeout: 10)
+      client = described_class.new(timeout: 10)
       expect(RestClient::Request).to receive(:execute)
         .with(hash_including(timeout: 10, open_timeout: 10))
         .and_return(double(body: "{}", code: 200, headers: {}))
@@ -1130,7 +1130,7 @@ RSpec.describe ApiAdaptor::JsonClient do
   describe "log entries and error messages" do
     let(:url) { "http://some.endpoint/some.json" }
     let(:log) { StringIO.new }
-    let(:client) { ApiAdaptor::JsonClient.new(logger: Logger.new(log)) }
+    let(:client) { described_class.new(logger: Logger.new(log)) }
 
     def log_entries
       log.string.lines.filter_map { |line| line[/\{.*\}/] }.map { |json| JSON.parse(json) }
@@ -1181,7 +1181,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "logs a refused cross-origin redirect with the redirect's status" do
-      client = ApiAdaptor::JsonClient.new(allow_cross_origin_redirects: false, logger: Logger.new(log))
+      client = described_class.new(allow_cross_origin_redirects: false, logger: Logger.new(log))
       stub_request(:get, url).to_return(status: 302, headers: { "Location" => "http://other.endpoint/" })
       expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPErrorResponse)
       expect(log_entries.last).to include("request_uri" => url, "status" => 302)
@@ -1194,7 +1194,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "logs one exact entry when TLS verification is turned off" do
-      client = ApiAdaptor::JsonClient.new(verify_ssl: false, logger: Logger.new(log))
+      client = described_class.new(verify_ssl: false, logger: Logger.new(log))
       allow(RestClient::Request).to receive(:execute).and_return(ok_response)
       client.get_json("https://some.endpoint/some.json")
       expect(log_entries).to include(
@@ -1252,7 +1252,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "sends no Authorization header when bearer_token is nil" do
-      client = ApiAdaptor::JsonClient.new(bearer_token: nil)
+      client = described_class.new(bearer_token: nil)
       expect(RestClient::Request).to receive(:execute) do |params|
         expect(params[:headers].keys.map(&:to_s)).not_to include("Authorization")
         ok_response
@@ -1261,7 +1261,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "does not pass ssl_ca_file unless one is set" do
-      client = ApiAdaptor::JsonClient.new(ssl_ca_file: nil)
+      client = described_class.new(ssl_ca_file: nil)
       expect(RestClient::Request).to receive(:execute).with(hash_not_including(:ssl_ca_file)).and_return(ok_response)
       client.get_json("https://some.endpoint/some.json")
     end

@@ -4,7 +4,7 @@ require "api_adaptor/list_response"
 
 RSpec.describe ApiAdaptor::ListResponse do
   describe "accessing results" do
-    it "should allow Enumerable access to the results array" do
+    it "allows Enumerable access to the results array" do
       data = {
         "results" => %w[foo bar baz],
         "total" => 3,
@@ -12,14 +12,14 @@ RSpec.describe ApiAdaptor::ListResponse do
           "status" => "ok"
         }
       }
-      response = ApiAdaptor::ListResponse.new(double(body: data.to_json), nil)
+      response = described_class.new(double(body: data.to_json), nil)
 
       expect(response.first).to eq "foo"
       expect(response.to_a).to eq %w[foo bar baz]
       expect(response.any?).to be_truthy
     end
 
-    it "should handle an empty result set" do
+    it "handles an empty result set" do
       data = {
         "results" => [],
         "total" => 0,
@@ -27,7 +27,7 @@ RSpec.describe ApiAdaptor::ListResponse do
           "status" => "ok"
         }
       }
-      response = ApiAdaptor::ListResponse.new(double(body: data.to_json), nil)
+      response = described_class.new(double(body: data.to_json), nil)
 
       expect(response.to_a).to eq []
       expect(response.none?).to be_truthy
@@ -35,7 +35,7 @@ RSpec.describe ApiAdaptor::ListResponse do
   end
 
   describe "handling pagination" do
-    before :each do
+    before do
       page1 = {
         "results" => %w[foo1 bar1],
         "total" => 6,
@@ -102,35 +102,35 @@ RSpec.describe ApiAdaptor::ListResponse do
       )
 
       @client = double
-      allow(@client).to receive(:get_list).with("http://www.example.com/1").and_return(ApiAdaptor::ListResponse.new(
+      allow(@client).to receive(:get_list).with("http://www.example.com/1").and_return(described_class.new(
                                                                                          @p1_response, @client
                                                                                        ))
-      allow(@client).to receive(:get_list).with("http://www.example.com/2").and_return(ApiAdaptor::ListResponse.new(
+      allow(@client).to receive(:get_list).with("http://www.example.com/2").and_return(described_class.new(
                                                                                          @p2_response, @client
                                                                                        ))
-      allow(@client).to receive(:get_list).with("http://www.example.com/3").and_return(ApiAdaptor::ListResponse.new(
+      allow(@client).to receive(:get_list).with("http://www.example.com/3").and_return(described_class.new(
                                                                                          @p3_response, @client
                                                                                        ))
     end
 
     describe "accessing next page" do
-      it "should allow accessing the next page" do
-        resp = ApiAdaptor::ListResponse.new(@p1_response, @client)
+      it "allows accessing the next page" do
+        resp = described_class.new(@p1_response, @client)
         expect(resp.next_page?).to be_truthy
         expect(resp.next_page["results"]).to eq %w[foo2 bar2]
       end
 
-      it "should return nil with no next page" do
-        resp = ApiAdaptor::ListResponse.new(@p3_response, @client)
+      it "returns nil with no next page" do
+        resp = described_class.new(@p3_response, @client)
         expect(resp.next_page?).to be_falsy
         expect(resp.next_page).to be_nil
       end
 
-      it "should memoize the next_page" do
-        resp = ApiAdaptor::ListResponse.new(@p1_response, @client)
+      it "memoizes the next_page" do
+        resp = described_class.new(@p1_response, @client)
         first_call = resp.next_page
 
-        allow(@client).to receive(:get_list).with("http://www.example.com/2").and_return(ApiAdaptor::ListResponse.new(
+        allow(@client).to receive(:get_list).with("http://www.example.com/2").and_return(described_class.new(
                                                                                            @p2_response, @client
                                                                                          ))
         second_call = resp.next_page
@@ -139,23 +139,23 @@ RSpec.describe ApiAdaptor::ListResponse do
     end
 
     describe "accessing previous page" do
-      it "should allow accessing the previous page" do
-        resp = ApiAdaptor::ListResponse.new(@p2_response, @client)
+      it "allows accessing the previous page" do
+        resp = described_class.new(@p2_response, @client)
         expect(resp.previous_page?).to be_truthy
         expect(resp.previous_page["results"]).to eq %w[foo1 bar1]
       end
 
-      it "should return nil with no previous page" do
-        resp = ApiAdaptor::ListResponse.new(@p1_response, @client)
+      it "returns nil with no previous page" do
+        resp = described_class.new(@p1_response, @client)
         expect(resp.previous_page?).to be_falsy
         expect(resp.previous_page).to be_nil
       end
 
-      it "should memoize the previous_page" do
-        resp = ApiAdaptor::ListResponse.new(@p2_response, @client)
+      it "memoizes the previous_page" do
+        resp = described_class.new(@p2_response, @client)
         first_call = resp.previous_page
 
-        allow(@client).to receive(:get_list).with("http://www.example.com/1").and_return(ApiAdaptor::ListResponse.new(
+        allow(@client).to receive(:get_list).with("http://www.example.com/1").and_return(described_class.new(
                                                                                            @p1_response, @client
                                                                                          ))
         second_call = resp.previous_page
@@ -164,21 +164,21 @@ RSpec.describe ApiAdaptor::ListResponse do
     end
 
     describe "accessing content across all pages" do
-      before :each do
-        @response = ApiAdaptor::ListResponse.new(@p1_response, @client)
+      before do
+        @response = described_class.new(@p1_response, @client)
       end
 
-      it "should allow iteration across multiple pages" do
+      it "allows iteration across multiple pages" do
         expect(@response.with_subsequent_pages.count).to eq 6
         expect(@response.with_subsequent_pages.to_a).to eq %w[foo1 bar1 foo2 bar2 foo3 bar3]
         expect(@response.with_subsequent_pages.grep(/foo/)).to eq %w[foo1 foo2 foo3]
       end
 
-      it "should not load a page multiple times" do
-        allow(@client).to receive(:get_list).with("http://www.example.com/2").once.and_return(ApiAdaptor::ListResponse.new(
+      it "does not load a page multiple times" do
+        allow(@client).to receive(:get_list).with("http://www.example.com/2").once.and_return(described_class.new(
                                                                                                 @p2_response, @client
                                                                                               ))
-        allow(@client).to receive(:get_list).with("http://www.example.com/3").once.and_return(ApiAdaptor::ListResponse.new(
+        allow(@client).to receive(:get_list).with("http://www.example.com/3").once.and_return(described_class.new(
                                                                                                 @p3_response, @client
                                                                                               ))
 
@@ -187,7 +187,7 @@ RSpec.describe ApiAdaptor::ListResponse do
         end
       end
 
-      it "should work with a non-paginated response" do
+      it "works with a non-paginated response" do
         data = {
           "results" => %w[foo1 bar1],
           "total" => 2,
@@ -195,7 +195,7 @@ RSpec.describe ApiAdaptor::ListResponse do
             "status" => "ok"
           }
         }
-        response = ApiAdaptor::ListResponse.new(double(body: data.to_json, status: 200, headers: {}), nil)
+        response = described_class.new(double(body: data.to_json, status: 200, headers: {}), nil)
 
         expect(response.with_subsequent_pages.to_a).to eq %w[foo1 bar1]
       end

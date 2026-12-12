@@ -18,14 +18,14 @@ RSpec.describe ApiAdaptor::Base do
     expect { ConcreteApi.new }.not_to raise_error
   end
 
-  it "should construct escaped query string" do
+  it "constructs escaped query string" do
     api = ConcreteApi.new("http://foo")
     url = api.url_for_slug("slug", "a" => " ", "b" => "/")
     u = URI.parse(url)
     expect(u.query).to eq "a=+&b=%2F"
   end
 
-  it "should construct escaped query string for rails" do
+  it "constructs escaped query string for rails" do
     api = ConcreteApi.new("http://foo")
 
     url = api.url_for_slug("slug", "b" => %w[123])
@@ -37,20 +37,20 @@ RSpec.describe ApiAdaptor::Base do
     expect(u.query).to eq "b%5B%5D=123&b%5B%5D=456"
   end
 
-  it "should not add a question mark if there are no parameters" do
+  it "does not add a question mark if there are no parameters" do
     api = ConcreteApi.new("http://foo")
     url = api.url_for_slug("slug")
     expect(url).not_to match(/\?/)
   end
 
-  it "should use endpoint in url" do
+  it "uses endpoint in url" do
     api = ConcreteApi.new("http://foobarbaz")
     url = api.url_for_slug("slug")
     u = URI.parse(url)
     expect(u.host).to match(/foobarbaz$/)
   end
 
-  it "should accept options as second arg" do
+  it "accepts options as second arg" do
     api = ConcreteApi.new("http://foo", foo: "bar")
     expect(api.options[:foo]).to eq "bar"
   end
@@ -61,7 +61,7 @@ RSpec.describe ApiAdaptor::Base do
     expect(options).to eq(timeout: 5)
   end
 
-  it "should barf if not given valid url" do
+  it "barfs if not given valid url" do
     expect { ConcreteApi.new("invalid-url") }.to raise_error(ApiAdaptor::Base::InvalidAPIURL)
   end
 
@@ -75,19 +75,19 @@ RSpec.describe ApiAdaptor::Base do
     expect { ConcreteApi.new("https://api.example.com/v1") }.not_to raise_error
   end
 
-  it "should set json client logger to own logger by default" do
+  it "sets json client logger to own logger by default" do
     api = ConcreteApi.new("http://bar")
     expect(api.client.logger).to eq described_class.logger
   end
 
-  it "should set json client logger to logger in default options" do
+  it "sets json client logger to logger in default options" do
     custom_logger = double("custom-logger")
     described_class.default_options = { logger: custom_logger }
     api = ConcreteApi.new("http://bar")
     expect(api.client.logger).to eq custom_logger
   end
 
-  it "should set json client logger to logger in options" do
+  it "sets json client logger to logger in options" do
     custom_logger = double("custom-logger")
     described_class.default_options = { logger: custom_logger }
     another_logger = double("another-logger")
