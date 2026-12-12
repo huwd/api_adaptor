@@ -192,11 +192,11 @@ module ApiAdaptor
     #
     # @return [Time, nil] Expiration time or nil if not cacheable
     def expires_at
-      if headers[:date] && cache_control.max_age
-        response_date = Time.parse(headers[:date])
-        response_date + cache_control.max_age
-      elsif headers[:expires]
-        Time.parse(headers[:expires])
+      date = header_time(:date)
+      if date && cache_control.max_age
+        date + cache_control.max_age
+      else
+        header_time(:expires)
       end
     end
 
@@ -204,14 +204,13 @@ module ApiAdaptor
     #
     # @return [Integer, nil] Seconds until expiration or nil if not cacheable
     def expires_in
-      return unless headers[:date]
-
-      age = Time.now.utc - Time.parse(headers[:date])
+      date = header_time(:date)
+      return unless date
 
       if cache_control.max_age
-        cache_control.max_age - age.to_i
-      elsif headers[:expires]
-        Time.parse(headers[:expires]).to_i - Time.now.utc.to_i
+        cache_control.max_age - (Time.now.utc - date).to_i
+      elsif (expires = header_time(:expires))
+        expires.to_i - Time.now.utc.to_i
       end
     end
 
@@ -251,6 +250,14 @@ module ApiAdaptor
     end
 
     private
+
+    # The time in a date header, or nil if it is missing or does not parse.
+    def header_time(name)
+      value = headers[name]
+      Time.parse(value) if value
+    rescue ArgumentError
+      nil
+    end
 
     def transform_parsed(value)
       return value if @web_urls_relative_to.nil?
