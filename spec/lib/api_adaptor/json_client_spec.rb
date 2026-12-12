@@ -1247,7 +1247,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     it "follows them" do
       stub_request(:head, "http://some.endpoint/a").to_return(status: 302, headers: { "Location" => "/b" })
       stub_request(:head, "http://some.endpoint/b").to_return(status: 200)
-      expect(ApiAdaptor::JsonClient.new.send(:do_request, :head, "http://some.endpoint/a", nil).code).to eq(200)
+      expect(described_class.new.send(:do_request, :head, "http://some.endpoint/a", nil).code).to eq(200)
     end
   end
 
@@ -1258,7 +1258,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     # request it makes has no userinfo in its URL.
     let(:sent_url) { "http://some.endpoint/some.json?api_key=secret&page=2" }
     let(:log) { StringIO.new }
-    let(:client) { ApiAdaptor::JsonClient.new(logger: Logger.new(log)) }
+    let(:client) { described_class.new(logger: Logger.new(log)) }
 
     def log_entries
       log.string.lines.filter_map { |line| line[/\{.*\}/] }.map { |json| JSON.parse(json) }
@@ -1302,7 +1302,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "redacts the URL in the message of too many redirects" do
-      client = ApiAdaptor::JsonClient.new(logger: Logger.new(log), max_redirects: 0)
+      client = described_class.new(logger: Logger.new(log), max_redirects: 0)
       stub_request(:get, sent_url).to_return(status: 302, headers: { "Location" => "/next" })
       expect { client.get_json(url) }.to raise_error(
         ApiAdaptor::TooManyRedirects, "Too many redirects (max 0) while requesting #{redacted}"
@@ -1310,7 +1310,7 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "redacts extra query parameters named in redact_params" do
-      client = ApiAdaptor::JsonClient.new(logger: Logger.new(log), redact_params: ["tenant"])
+      client = described_class.new(logger: Logger.new(log), redact_params: ["tenant"])
       stub_request(:get, "http://some.endpoint/x?tenant=acme").to_return(status: 200, body: "{}")
       client.get_json("http://some.endpoint/x?tenant=acme")
       expect(log_entries.first["request_uri"]).to eq("http://some.endpoint/x?tenant=[REDACTED]")
@@ -1318,7 +1318,8 @@ RSpec.describe ApiAdaptor::JsonClient do
 
     context "with a long error body" do
       let(:url) { "http://some.endpoint/some.json" }
-      let(:body) { "x" * 600 }
+
+      def body = "x" * 600
 
       before { stub_request(:get, url).to_return(status: 500, body: body) }
 
@@ -1335,7 +1336,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
 
       it "leaves the body out when max_logged_body_size is 0" do
-        client = ApiAdaptor::JsonClient.new(logger: Logger.new(log), max_logged_body_size: 0)
+        client = described_class.new(logger: Logger.new(log), max_logged_body_size: 0)
         expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPInternalServerError) do |error|
           expect(error.message).to eq("URL: #{url}\nResponse body:\n")
         end
@@ -1343,7 +1344,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
 
       it "keeps the whole body when max_logged_body_size is nil" do
-        client = ApiAdaptor::JsonClient.new(logger: Logger.new(log), max_logged_body_size: nil)
+        client = described_class.new(logger: Logger.new(log), max_logged_body_size: nil)
         expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPInternalServerError)
         expect(log_entries.last["body"]).to eq(body)
       end

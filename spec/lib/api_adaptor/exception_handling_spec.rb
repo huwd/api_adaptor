@@ -8,14 +8,14 @@ RSpec.describe ApiAdaptor::ExceptionHandling do
     let(:body) { "x" * 600 }
     let(:error) { RestClient::NotFound.new(double(body:, code: 404, headers: {}), 404) }
 
-    it "keeps the whole body and no details when only the error and URL are given" do
+    it "keeps the whole body and no details when only the error and URL are given", :aggregate_failures do
       built = handler.build_specific_http_error(error, "http://some.endpoint/x")
       expect(built).to be_a(ApiAdaptor::HTTPNotFound)
       expect(built.message).to eq("URL: http://some.endpoint/x\nResponse body:\n#{body}")
       expect(built.error_details).to be_nil
     end
 
-    it "passes on the status code, details and whole body" do
+    it "passes on the status code, details and whole body", :aggregate_failures do
       built = handler.build_specific_http_error(error, "http://some.endpoint/x", { "error" => "gone" })
       expect(built.code).to eq(404)
       expect(built.error_details).to eq({ "error" => "gone" })
