@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "redaction"
+
 module ApiAdaptor
   # Base exception class for all ApiAdaptor errors
   class BaseError < StandardError; end
@@ -125,12 +127,15 @@ module ApiAdaptor
     # @param error [RestClient::Exception] The RestClient exception
     # @param url [String] The URL that was requested
     # @param details [Hash, nil] Parsed error details from JSON response
+    # @param max_body_size [Integer, nil] Bytes of the response body to put in
+    #   the message (see Redaction.truncate_body); nil keeps all of it. The
+    #   exception's http_body always has the whole body
     #
     # @return [HTTPErrorResponse] Specific exception instance
     #
     # @api private
-    def build_specific_http_error(error, url, details = nil)
-      message = "URL: #{url}\nResponse body:\n#{error.http_body}"
+    def build_specific_http_error(error, url, details = nil, max_body_size: nil)
+      message = "URL: #{url}\nResponse body:\n#{Redaction.truncate_body(error.http_body, max_body_size)}"
       code = error.http_code
       error_class_for_code(code).new(code, message, details, error.http_body)
     end

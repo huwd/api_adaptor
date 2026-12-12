@@ -5,6 +5,7 @@ require_relative "variables"
 require_relative "null_logger"
 require_relative "headers"
 require_relative "response"
+require_relative "redaction"
 
 require "rest-client"
 
@@ -61,6 +62,12 @@ module ApiAdaptor
     # @option options [Boolean] :verify_ssl Set to false to turn off TLS certificate verification.
     #   For local test servers only: the client then accepts any certificate, and logs a warning.
     #   Any other value leaves verification on (default: verification on)
+    # @option options [Integer, nil] :max_logged_body_size Bytes of an error response body to keep in
+    #   log entries and exception messages. 0 leaves the body out; nil keeps all of it (default: 500).
+    #   HTTPErrorResponse#http_body always has the whole body
+    # @option options [Array<String>] :redact_params Query parameter names to redact in logged URLs
+    #   and exception messages, in addition to {Redaction::SENSITIVE_PARAM_PARTS} and
+    #   {Redaction::SENSITIVE_PARAM_NAMES}
     #
     # @raise [RuntimeError] If disable_timeout or negative timeout is provided
     #
@@ -263,7 +270,7 @@ module ApiAdaptor
     def do_raw_request(method, url, params = nil)
       do_request(method, url, params)
     rescue RestClient::Exception => e
-      raise build_specific_http_error(e, url, nil)
+      raise build_specific_http_error(e, redact(url), nil, max_body_size: max_logged_body_size)
     end
 
     # method: the symbolic name of the method to use, e.g. :get, :post
@@ -283,7 +290,7 @@ module ApiAdaptor
         rescue JSON::ParserError
           nil
         end
-        raise build_specific_http_error(e, url, error_details)
+        raise build_specific_http_error(e, redact(url), error_details, max_body_size: max_logged_body_size)
       end
 
       # If no custom response is given, just instantiate Response
@@ -346,6 +353,14 @@ module ApiAdaptor
       @warned_verification_disabled = true
     end
 
+    def max_logged_body_size
+      options.fetch(:max_logged_body_size, Redaction::DEFAULT_MAX_BODY_SIZE)
+    end
+
+    def redact(text)
+      Redaction.redact(text, options.fetch(:redact_params, []))
+    end
+
     def max_redirects
       value = options.fetch(:max_redirects, DEFAULT_MAX_REDIRECTS)
       value = value.to_i
@@ -406,7 +421,7 @@ module ApiAdaptor
       initial_origin = nil
 
       loop do
-        loggable = { request_uri: current_url, start_time: Time.now.to_f }
+        loggable = { request_uri: redact(current_url), start_time: Time.now.to_f }
         start_logging = loggable.merge(action: "start")
         logger.debug start_logging.to_json
 
@@ -441,12 +456,12 @@ module ApiAdaptor
 
           if follow_redirect_code?(current_method, status_code)
             location = response_location(e.response)
-            raise RedirectLocationMissing, "Redirect response missing Location header for #{current_url}" if location.to_s.strip.empty?
+            raise RedirectLocationMissing, "Redirect response missing Location header for #{redact(current_url)}" if location.to_s.strip.empty?
 
             next_url, next_origin = redirect_target(current_url, location, loggable)
             log_response_and_reraise(loggable, status_code, e) if refuse_redirect_to?(next_origin, initial_origin)
 
-            raise TooManyRedirects, "Too many redirects (max #{max_redirects}) while requesting #{url}" if redirects_followed >= max_redirects
+            raise TooManyRedirects, "Too many redirects (max #{max_redirects}) while requesting #{redact(url)}" if redirects_followed >= max_redirects
 
             redirects_followed += 1
             current_url = next_url
@@ -479,15 +494,16 @@ module ApiAdaptor
     # Logs a failed request at error level and raises error_class in place
     # of the low-level error.
     def log_error_and_raise(loggable, status, error, error_class, message = error.message)
-      logger.error loggable.merge(status: status, error_message: error.message, error_class: error.class.name,
+      logger.error loggable.merge(status: status, error_message: redact(error.message), error_class: error.class.name,
                                   end_time: Time.now.to_f).to_json
-      raise error_class, message
+      raise error_class, redact(message)
     end
 
     # Logs an HTTP error response at warn level and raises the original
     # rest-client error, which callers map to an ApiAdaptor error.
     def log_response_and_reraise(loggable, status, error)
-      logger.warn loggable.merge(status: status, end_time: Time.now.to_f, body: error.http_body).to_json
+      body = Redaction.truncate_body(error.http_body, max_logged_body_size)
+      logger.warn loggable.merge(status: status, end_time: Time.now.to_f, body: body).to_json
       raise error
     end
   end
