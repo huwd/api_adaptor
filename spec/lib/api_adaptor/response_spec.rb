@@ -62,6 +62,22 @@ RSpec.describe ApiAdaptor::Response do
     end
   end
 
+  describe "expiry with headers that do not parse" do
+    it "gives nil for expires_at and expires_in when Date is malformed" do
+      headers = { date: "garbage", cache_control: "max-age=900" }
+      response = ApiAdaptor::Response.new(double(body: "{}", code: 200, headers:))
+      expect(response.expires_at).to be_nil
+      expect(response.expires_in).to be_nil
+    end
+
+    it "gives nil for expires_at and expires_in when Expires is malformed" do
+      headers = { date: Time.now.httpdate, expires: "garbage" }
+      response = ApiAdaptor::Response.new(double(body: "{}", code: 200, headers:))
+      expect(response.expires_at).to be_nil
+      expect(response.expires_in).to be_nil
+    end
+  end
+
   describe ".expires_at without a Date header" do
     it "is nil even when max-age is set" do
       mock_http_response = double(body: "A Response body", code: 200, headers: { cache_control: "max-age=900" })
