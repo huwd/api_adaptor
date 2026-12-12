@@ -31,9 +31,13 @@ module ApiAdaptor
     # @param response [RestClient::Response] The raw HTTP response
     # @param api_client [Base] API client instance for fetching additional pages
     # @param options [Hash] Configuration options (see Response#initialize)
+    # @option options [String] :list_url The URL the first page was requested
+    #   from. Page links must stay on its origin. Defaults to the URL of this
+    #   response's request.
     def initialize(response, api_client, options = {})
       super(response, options)
       @api_client = api_client
+      @list_url = options[:list_url]
     end
 
     # @!method each(&block)
@@ -70,7 +74,7 @@ module ApiAdaptor
       # avoid us making multiple requests for the same page, but we shouldn't
       # allow the data to change once it's already been loaded, so long as we
       # retain a reference to any one page in the sequence
-      @next_page ||= (@api_client.get_list page_link("next").href if next_page?)
+      @next_page ||= (@api_client.get_list(page_url("next")) if next_page?)
     end
 
     # Checks if there is a previous page available
@@ -87,7 +91,7 @@ module ApiAdaptor
     # @return [ListResponse, nil] Previous page response or nil if no previous page
     def previous_page
       # See the note in `next_page` for why this is memoised
-      @previous_page ||= (@api_client.get_list(page_link("previous").href) if previous_page?)
+      @previous_page ||= (@api_client.get_list(page_url("previous")) if previous_page?)
     end
 
     # Returns an enumerator that transparently fetches and iterates over all pages
@@ -96,6 +100,7 @@ module ApiAdaptor
     # all pages will be fetched immediately. Results are memoized to avoid duplicate requests.
     #
     # @return [Enumerator] Enumerator for all results across all pages
+    # @raise [CrossOriginLink] If a next link points to another origin
     #
     # @example Iterate over all pages
     #   response.with_subsequent_pages.each do |item|
@@ -116,12 +121,33 @@ module ApiAdaptor
 
     private
 
+    # The absolute URL of a page link, resolved against this page's URL.
+    # Paging stays on the origin the list started on; a link that leaves
+    # it is refused.
+    def page_url(rel)
+      url = URI.join(request_url, page_link(rel).href)
+      list_url = URI.parse(@list_url || request_url)
+      raise CrossOriginLink, "Refusing to follow #{rel} link to #{url}: it leaves the origin of #{list_url}" unless origin(url) == origin(list_url)
+
+      String(url)
+    rescue URI::Error => e
+      raise InvalidUrl, e
+    end
+
     def link_header
       @link_header ||= LinkHeader.parse @http_response.headers[:link]
     end
 
     def page_link(rel)
       link_header.find_link(["rel", rel])
+    end
+
+    def request_url
+      @http_response.request.url
+    end
+
+    def origin(uri)
+      [uri.scheme, uri.host, uri.port]
     end
   end
 end

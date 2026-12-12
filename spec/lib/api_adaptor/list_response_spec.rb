@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "api_adaptor/list_response"
+require "api_adaptor/base"
 
 RSpec.describe ApiAdaptor::ListResponse do
   describe "accessing results" do
@@ -82,6 +83,7 @@ RSpec.describe ApiAdaptor::ListResponse do
       @p1_response = double(
         body: page1.to_json,
         status: 200,
+        request: double(url: "http://www.example.com/1"),
         headers: {
           link: '<http://www.example.com/1>; rel="self", <http://www.example.com/2>; rel="next"'
         }
@@ -89,6 +91,7 @@ RSpec.describe ApiAdaptor::ListResponse do
       @p2_response = double(
         body: page2.to_json,
         status: 200,
+        request: double(url: "http://www.example.com/2"),
         headers: {
           link: '<http://www.example.com/2>; rel="self", <http://www.example.com/3>; rel="next", <http://www.example.com/1>; rel="previous"'
         }
@@ -96,6 +99,7 @@ RSpec.describe ApiAdaptor::ListResponse do
       @p3_response = double(
         body: page3.to_json,
         status: 200,
+        request: double(url: "http://www.example.com/3"),
         headers: {
           link: '<http://www.example.com/3>; rel="self", <http://www.example.com/1>; rel="previous"'
         }
@@ -195,10 +199,79 @@ RSpec.describe ApiAdaptor::ListResponse do
             "status" => "ok"
           }
         }
-        response = described_class.new(double(body: data.to_json, status: 200, headers: {}), nil)
+        response = described_class.new(double(body: data.to_json, status: 200, headers: {}, request: double(url: "http://www.example.com/1")), nil)
 
         expect(response.with_subsequent_pages.to_a).to eq %w[foo1 bar1]
       end
+    end
+  end
+
+  describe "following page links to other origins" do
+    let(:api) { ApiAdaptor::Base.new("http://example.com", bearer_token: "abc123") }
+    let(:list) { "http://example.com/list" }
+
+    def page(results, link = nil)
+      headers = { "Content-Type" => "application/json" }
+      headers["Link"] = link if link
+      { body: { "results" => results }.to_json, headers: headers }
+    end
+
+    it "refuses a next link to another origin without requesting it" do
+      stub_request(:get, list).to_return(page([1], '<http://other.example/next>; rel="next"'))
+      other = stub_request(:get, "http://other.example/next")
+
+      expect { api.get_list(list).with_subsequent_pages.to_a }
+        .to raise_error(
+          ApiAdaptor::CrossOriginLink,
+          "Refusing to follow next link to http://other.example/next: it leaves the origin of #{list}"
+        )
+      expect(other).not_to have_been_requested
+    end
+
+    it "refuses a previous link to another origin" do
+      stub_request(:get, list).to_return(page([1], '<http://other.example/>; rel="previous"'))
+      expect { api.get_list(list).previous_page }.to raise_error(ApiAdaptor::CrossOriginLink)
+    end
+
+    it "treats a change of scheme or port as another origin" do
+      stub_request(:get, list).to_return(page([1], '<https://example.com/list?page=2>; rel="next"'))
+      expect { api.get_list(list).next_page }.to raise_error(ApiAdaptor::CrossOriginLink)
+    end
+
+    it "refuses links back to a host the list was redirected to" do
+      stub_request(:get, list).to_return(status: 302, headers: { "Location" => "http://other.example/list" })
+      stub_request(:get, "http://other.example/list")
+        .to_return(page([1], '<http://other.example/list?page=2>; rel="next"'))
+      page2 = stub_request(:get, "http://other.example/list?page=2")
+
+      expect { api.get_list(list).next_page }.to raise_error(ApiAdaptor::CrossOriginLink)
+      expect(page2).not_to have_been_requested
+    end
+
+    it "resolves a relative link against the page's URL" do
+      stub_request(:get, list).to_return(page([1], '</list?page=2>; rel="next"'))
+      stub_request(:get, "#{list}?page=2").to_return(page([2]))
+
+      expect(api.get_list(list).with_subsequent_pages.to_a).to eq([1, 2])
+      assert_requested(:get, "#{list}?page=2", headers: { "Authorization" => "Bearer abc123" })
+    end
+
+    ["https://example.com:80/list?page=2", "http://example.com:8080/list?page=2"].each do |other_origin|
+      it "refuses a link to #{other_origin}, which has a different scheme or port" do
+        stub_request(:get, list).to_return(page([1], "<#{other_origin}>; rel=\"next\""))
+        expect { api.get_list(list).next_page }.to raise_error(ApiAdaptor::CrossOriginLink)
+      end
+    end
+
+    it "passes options such as web_urls_relative_to on to Response" do
+      raw = double(body: { "results" => [{ "web_url" => "http://example.com/a" }] }.to_json, headers: {})
+      list = described_class.new(raw, nil, web_urls_relative_to: "http://example.com")
+      expect(list.results.first["web_url"]).to eq("/a")
+    end
+
+    it "raises InvalidUrl for a link that does not parse" do
+      stub_request(:get, list).to_return(page([1], '<http://exa mple.com/>; rel="next"'))
+      expect { api.get_list(list).next_page }.to raise_error(ApiAdaptor::InvalidUrl, /exa mple/)
     end
   end
 end

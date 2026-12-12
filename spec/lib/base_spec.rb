@@ -95,6 +95,19 @@ RSpec.describe ApiAdaptor::Base do
     expect(api.client.logger).to eq another_logger
   end
 
+  describe "#get_list after a redirect to another origin" do
+    let(:api) { ConcreteApi.new("http://example.com") }
+
+    it "keeps paging on the origin the list was first requested from" do
+      stub_request(:get, "http://example.com/list").to_return(status: 302, headers: { "Location" => "http://other.example/list" })
+      stub_request(:get, "http://other.example/list").to_return(
+        body: { "results" => [1] }.to_json,
+        headers: { "Content-Type" => "application/json", "Link" => '<http://other.example/list?page=2>; rel="next"' }
+      )
+      expect { api.get_list("http://example.com/list").next_page }.to raise_error(ApiAdaptor::CrossOriginLink)
+    end
+  end
+
   describe "#get_list" do
     let(:api) { ConcreteApi.new("http://example.com") }
     let(:page1) { "http://example.com/items?page=1" }

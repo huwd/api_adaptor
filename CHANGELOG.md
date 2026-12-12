@@ -5,6 +5,7 @@
 - Logged URLs and exception messages now redact credentials: a `user:password@` part, and the values of query parameters whose names suggest a secret, such as `api_key`, `access_token`, `signature` or `password`. Set `redact_params:` to redact more names. Callers that parse `request_uri` from the logs will see `[REDACTED]` in place of those values.
 - Error response bodies in log entries and in `HTTPErrorResponse` messages are now cut to their first 500 bytes, with a note of the full length. Set `max_logged_body_size:` to change the limit, `0` to leave bodies out, or `nil` for the old behaviour. `HTTPErrorResponse#http_body` still has the whole body.
 - Response bodies over 10 MB now raise `ApiAdaptor::ResponseTooLarge` instead of being read into memory. Set `max_response_size:` to a larger number of bytes, or to `nil` to turn the limit off, if you fetch larger responses.
+- `ListResponse#next_page`, `#previous_page` and `#with_subsequent_pages` now follow only `Link` URLs on the origin the list was first requested from, as the client does for redirects by default. A link to another scheme, host or port raises `ApiAdaptor::CrossOriginLink`.
 
 ### Removed
 - Removed the private `ApiAdaptor::Base#uri_encode` helper and the runtime dependency on `addressable`. Nothing in the gem called it, and it raised `NameError` unless the application had loaded Addressable itself. A subclass that needs to encode a value for a URL path can use `ERB::Util.url_encode`, which also escapes `/`, `?` and `#`.
@@ -15,6 +16,7 @@
 - `post_json`, `put_json`, `patch_json` and `delete_json` no longer add `Content-Type` to the headers hash passed in by the caller.
 - `ApiAdaptor::Base.new` no longer adds `:endpoint_url` to the options hash passed in by the caller.
 - `Response#expires_at` and `#expires_in` return `nil` instead of raising `ArgumentError` when a `Date` or `Expires` header does not parse.
+- Relative pagination links, such as `</items?page=2>; rel="next"`, are now resolved against the page's URL. They previously raised `ArgumentError`.
 
 ### Security
 - Cross-origin redirects now remove caller-supplied `Authorization` and `Proxy-Authorization` headers whatever their case. Previously only the exact spellings `Authorization` and `Proxy-Authorization` were removed, so a header passed as `authorization`, `proxy-authorization` or a symbol such as `:authorization` was sent to the redirect target.
@@ -25,6 +27,7 @@
 - `ssl_ca_file:` option to trust a specific CA or self-signed certificate, for example a local test server's.
 - `verify_ssl: false` option to turn certificate verification off for local testing. The client logs a warning the first time it makes a request with it.
 - `ApiAdaptor::SSLVerificationError`, raised and logged when a server's certificate cannot be verified. Previously the underlying `RestClient::SSLCertificateNotVerified` escaped.
+- `ApiAdaptor::CrossOriginLink`, raised when a pagination link leaves the list's origin.
 
 - `ApiAdaptor::Redaction`, which redacts credentials in URLs and shortens response bodies. The client uses it for everything it logs and every exception message it builds.
 - `max_response_size:` option and `ApiAdaptor::ResponseTooLarge`. The client refuses a `Content-Length` over the limit before reading, and stops reading a body as soon as it passes the limit.
