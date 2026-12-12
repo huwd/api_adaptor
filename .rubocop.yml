@@ -1,3 +1,11 @@
+inherit_from: .rubocop_todo.yml
+
+# Combine Exclude lists from .rubocop_todo.yml with the ones here, rather
+# than letting these replace them.
+inherit_mode:
+  merge:
+    - Exclude
+
 AllCops:
   TargetRubyVersion: 3.2
   NewCops: enable
@@ -18,8 +26,13 @@ Style/StringLiteralsInInterpolation:
 Layout/LineLength:
   Enabled: false
 
-Metrics:
-  Enabled: false
+# Metrics cops run with RuboCop's default limits. Code that broke them when
+# they were turned on is listed in .rubocop_todo.yml, to be brought under the
+# limits rather than having the limits raised to fit it.
+Metrics/BlockLength:
+  Exclude:
+    - "spec/**/*"
+    - "*.gemspec"
 
 # Development dependencies live in the gemspec, next to the runtime ones,
 # so the gem's whole dependency list is in one place.
