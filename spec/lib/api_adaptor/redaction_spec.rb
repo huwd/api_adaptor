@@ -47,7 +47,7 @@ RSpec.describe ApiAdaptor::Redaction do
       expect(described_class.redact(url, ["Tenant"])).to eq("https://api.example.com/x?tenant=[REDACTED]&tenancy=1")
     end
 
-    it "handles a long string of separators with no value in linear time" do
+    it "handles a long string of separators with no value in linear time", :aggregate_failures do
       hostile = "&#{"?!" * 50_000}"
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       expect(described_class.redact(hostile)).to eq(hostile)
@@ -65,7 +65,7 @@ RSpec.describe ApiAdaptor::Redaction do
   end
 
   describe ".truncate_body" do
-    it "keeps a body within the limit" do
+    it "keeps a body within the limit", :aggregate_failures do
       expect(described_class.truncate_body("abc", 3)).to eq("abc")
       expect(described_class.truncate_body("ab", 3)).to eq("ab")
     end
