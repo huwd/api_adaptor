@@ -256,6 +256,22 @@ RSpec.describe ApiAdaptor::ListResponse do
       assert_requested(:get, "#{list}?page=2", headers: { "Authorization" => "Bearer abc123" })
     end
 
+    it "stops when a next link returns to a page already fetched" do
+      stub_request(:get, list).to_return(page([1], '</list?page=2>; rel="next"'))
+      stub_request(:get, "#{list}?page=2").to_return(page([2], '</list>; rel="next"'))
+
+      expect(api.get_list(list).with_subsequent_pages.to_a).to eq([1, 2])
+      assert_requested(:get, list, times: 1)
+    end
+
+    it "stops when a later page links to itself" do
+      stub_request(:get, list).to_return(page([1], '</list?page=2>; rel="next"'))
+      stub_request(:get, "#{list}?page=2").to_return(page([2], '</list?page=2>; rel="next"'))
+
+      expect(api.get_list(list).with_subsequent_pages.to_a).to eq([1, 2])
+      assert_requested(:get, "#{list}?page=2", times: 1)
+    end
+
     ["https://example.com:80/list?page=2", "http://example.com:8080/list?page=2"].each do |other_origin|
       it "refuses a link to #{other_origin}, which has a different scheme or port" do
         stub_request(:get, list).to_return(page([1], "<#{other_origin}>; rel=\"next\""))
