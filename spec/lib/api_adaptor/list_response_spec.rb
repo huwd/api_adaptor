@@ -171,7 +171,7 @@ RSpec.describe ApiAdaptor::ListResponse do
       it "should allow iteration across multiple pages" do
         expect(@response.with_subsequent_pages.count).to eq 6
         expect(@response.with_subsequent_pages.to_a).to eq %w[foo1 bar1 foo2 bar2 foo3 bar3]
-        expect(@response.with_subsequent_pages.select { |s| s =~ /foo/ }).to eq %w[foo1 foo2 foo3]
+        expect(@response.with_subsequent_pages.grep(/foo/)).to eq %w[foo1 foo2 foo3]
       end
 
       it "should not load a page multiple times" do
