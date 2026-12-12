@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Added
+
+- Maintainers can run `bin/release` to tag the version in the changelog on `origin/main`. Use `--dry-run` to preview the tag and commit.
+
 ## [2.0.0] - 2026-12-12
 
 ### Upgrading from 1.x

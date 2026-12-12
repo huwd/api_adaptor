@@ -97,12 +97,8 @@ open coverage/index.html    # View coverage report
 ### Release
 
 ```bash
-# Manual release (not recommended - use GitHub Actions)
-bundle exec rake release    # Build gem, create git tag, push to RubyGems
-
-# Automated release (recommended)
-git tag v1.0.0              # Create version tag
-git push origin v1.0.0      # Push tag to trigger release workflow
+bin/release --dry-run       # Preview the release tag and commit on origin/main
+bin/release                 # Push the tag to trigger the release workflow
 ```
 
 ## Project Structure
@@ -319,14 +315,12 @@ Follow [Semantic Versioning](https://semver.org/):
 
 ### Release Checklist
 
-1. **Update version** - Edit `lib/api_adaptor/version.rb`
+1. **Update version** - Edit `lib/api_adaptor/version.rb` and refresh `Gemfile.lock`
 2. **Update CHANGELOG** - Add entry with date in `CHANGELOG.md`
 3. **Run full test suite** - `bundle exec rake` (includes tests, lint, docs)
-4. **Commit changes** - `chore(release): prepare v1.0.0`
-5. **Create git tag** - `git tag v1.0.0`
-6. **Push tag** - `git push origin v1.0.0`
-7. **GitHub Actions triggers** - Release workflow builds and publishes gem to RubyGems
-8. **Verify release** - Check https://rubygems.org/gems/api_adaptor
+4. Merge the release pull request and wait for CI on `main` to pass.
+5. Run `bin/release` to tag the tip of `origin/main` and trigger the release workflow.
+6. Verify the version on [RubyGems](https://rubygems.org/gems/api_adaptor).
 
 ### Automated Release
 
@@ -334,8 +328,7 @@ The `.github/workflows/release.yml` workflow handles:
 
 - Building the gem
 - Running tests
-- Publishing to RubyGems (using `RUBYGEMS_API_KEY` secret)
-- Creating GitHub release
+- Publishing to RubyGems using Trusted Publishing (OIDC)
 
 ## Documentation Standards
 
