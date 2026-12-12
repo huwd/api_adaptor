@@ -123,7 +123,7 @@ spec/
 - Use RSpec with descriptive contexts
 - Mock HTTP requests with WebMock
 - Use Timecop for time-sensitive tests
-- Aim for ≥80% line coverage, ≥75% branch coverage
+- Keep coverage above the CI gates: ≥95% line and ≥90% branch overall, ≥90% line and ≥80% branch per file
 
 ### Test Patterns
 
@@ -259,7 +259,7 @@ gh pr create
 
 - [ ] Tests pass (`bundle exec rspec`)
 - [ ] Linter passes (`bundle exec rubocop`)
-- [ ] Coverage maintained (≥80% line, ≥75% branch)
+- [ ] Coverage gates pass (≥95% line, ≥90% branch; per file ≥90% line, ≥80% branch)
 - [ ] YARD documentation added for public APIs
 - [ ] CHANGELOG.md updated (if applicable)
 - [ ] Conventional commit message used
@@ -334,8 +334,10 @@ bundle exec yard server              # Preview docs locally
 
 ### Coverage Targets
 
-- **Line Coverage**: ≥80% (current: 92.3%)
-- **Branch Coverage**: ≥75% (current: 81.65%)
+- **Line Coverage**: ≥95% overall, ≥90% per file
+- **Branch Coverage**: ≥90% overall, ≥80% per file
+
+The gates are set in `spec/spec_helper.rb` and apply when `CI` is set. The CI test job writes the totals to its job summary.
 
 ### RuboCop Configuration
 

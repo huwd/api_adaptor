@@ -4,7 +4,18 @@ require "simplecov"
 SimpleCov.start do
   enable_coverage :branch
   add_filter %r{^/spec/}
-  minimum_coverage 80 if ENV["CI"] == "1"
+
+  # CI providers set CI to "true"; any value turns the gates on.
+  if ENV["CI"]
+    coverage(:line) do
+      minimum 95
+      minimum 90, per: :file
+    end
+    coverage(:branch) do
+      minimum 90
+      minimum 80, per: :file
+    end
+  end
 end
 
 require "api_adaptor"
