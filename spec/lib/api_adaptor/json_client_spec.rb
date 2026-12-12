@@ -1119,4 +1119,136 @@ RSpec.describe ApiAdaptor::JsonClient do
       end)
     end
   end
+
+  describe "log entries and error messages" do
+    let(:url) { "http://some.endpoint/some.json" }
+    let(:log) { StringIO.new }
+    let(:client) { ApiAdaptor::JsonClient.new(logger: Logger.new(log)) }
+
+    def log_entries
+      log.string.lines.filter_map { |line| line[/\{.*\}/] }.map { |json| JSON.parse(json) }
+    end
+
+    def ok_response
+      double(body: "{}", code: 200, headers: {})
+    end
+
+    it "logs the start of each request at debug level" do
+      stub_request(:get, url).to_return(status: 200, body: "{}")
+      client.get_json(url)
+      entry = log_entries.first
+      expect(entry).to include("request_uri" => url, "action" => "start")
+      expect(entry["start_time"]).to be_a(Float)
+    end
+
+    it "logs a connection failure with the error's class, message and timing" do
+      stub_request(:get, url).to_raise(Errno::ECONNREFUSED.new("nobody home"))
+      expect { client.get_json(url) }.to raise_error(ApiAdaptor::EndpointNotFound)
+      entry = log_entries.last
+      expect(entry).to include("request_uri" => url, "status" => "refused",
+                               "error_class" => "Errno::ECONNREFUSED",
+                               "error_message" => "Connection refused - nobody home")
+      expect(entry["start_time"]).to be_a(Float)
+      expect(entry["end_time"]).to be_a(Float)
+    end
+
+    it "logs an error response with its status, body and timing" do
+      stub_request(:get, url).to_return(status: 500, body: "oops")
+      expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPInternalServerError)
+      entry = log_entries.last
+      expect(entry).to include("request_uri" => url, "status" => 500, "body" => "oops")
+      expect(entry["end_time"]).to be_a(Float)
+    end
+
+    it "logs the status of a rest-client error that has no response" do
+      allow(RestClient::Request).to receive(:execute).and_raise(RestClient::Exception.new(nil, 599))
+      expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPErrorResponse)
+      expect(log_entries.last).to include("status" => 599)
+    end
+
+    it "logs a refused cross-origin redirect with the redirect's status" do
+      client = ApiAdaptor::JsonClient.new(allow_cross_origin_redirects: false, logger: Logger.new(log))
+      stub_request(:get, url).to_return(status: 302, headers: { "Location" => "http://other.endpoint/" })
+      expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPErrorResponse)
+      expect(log_entries.last).to include("request_uri" => url, "status" => 302)
+    end
+
+    it "logs an unparseable Location against the URL that sent it" do
+      stub_request(:get, url).to_return(status: 302, headers: { "Location" => "http://exa mple.com/" })
+      expect { client.get_json(url) }.to raise_error(ApiAdaptor::InvalidUrl)
+      expect(log_entries.last).to include("request_uri" => url, "status" => "invalid_uri")
+    end
+
+    it "logs one exact entry when TLS verification is turned off" do
+      client = ApiAdaptor::JsonClient.new(verify_ssl: false, logger: Logger.new(log))
+      allow(RestClient::Request).to receive(:execute).and_return(ok_response)
+      client.get_json("https://some.endpoint/some.json")
+      expect(log_entries).to include(
+        "status" => "tls_verification_disabled",
+        "message" => "TLS certificate verification is turned off for this client (verify_ssl: false)"
+      )
+    end
+
+    it "explains an unparseable request URL" do
+      bad_url = "http://exa mple.com/"
+      message = begin
+        URI.parse(bad_url)
+      rescue URI::InvalidURIError => e
+        e.message
+      end
+      expect { client.get_json(bad_url) }.to raise_error(ApiAdaptor::InvalidUrl, message)
+    end
+
+    it "passes on rest-client's message for a 408 response" do
+      stub_request(:get, url).to_return(status: 408)
+      expect { client.get_json(url) }.to raise_error(ApiAdaptor::TimedOutException, "408 Request Timeout")
+    end
+
+    it "names the URL whose redirect had no Location" do
+      stub_request(:get, url).to_return(status: 302)
+      expect { client.get_json(url) }.to raise_error(
+        ApiAdaptor::RedirectLocationMissing, "Redirect response missing Location header for #{url}"
+      )
+    end
+
+    it "treats a blank Location as missing" do
+      stub_request(:get, url).to_return(status: 302, headers: { "Location" => " " })
+      expect { client.get_json(url) }.to raise_error(ApiAdaptor::RedirectLocationMissing)
+    end
+
+    it "names the original URL when there are too many redirects" do
+      stub_request(:get, url).to_return(status: 302, headers: { "Location" => "http://some.endpoint/next.json" })
+      stub_request(:get, "http://some.endpoint/next.json")
+        .to_return(status: 302, headers: { "Location" => url })
+      expect { client.get_json(url) }.to raise_error(
+        ApiAdaptor::TooManyRedirects, "Too many redirects (max 3) while requesting #{url}"
+      )
+    end
+  end
+
+  describe "request options passed to rest-client" do
+    def ok_response
+      double(body: "{}", code: 200, headers: {})
+    end
+
+    it "turns off rest-client's own redirect following" do
+      expect(RestClient::Request).to receive(:execute).with(hash_including(max_redirects: 0)).and_return(ok_response)
+      client.get_json("http://some.endpoint/some.json")
+    end
+
+    it "sends no Authorization header when bearer_token is nil" do
+      client = ApiAdaptor::JsonClient.new(bearer_token: nil)
+      expect(RestClient::Request).to receive(:execute) do |params|
+        expect(params[:headers].keys.map(&:to_s)).not_to include("Authorization")
+        ok_response
+      end
+      client.get_json("http://some.endpoint/some.json")
+    end
+
+    it "does not pass ssl_ca_file unless one is set" do
+      client = ApiAdaptor::JsonClient.new(ssl_ca_file: nil)
+      expect(RestClient::Request).to receive(:execute).with(hash_not_including(:ssl_ca_file)).and_return(ok_response)
+      client.get_json("https://some.endpoint/some.json")
+    end
+  end
 end
