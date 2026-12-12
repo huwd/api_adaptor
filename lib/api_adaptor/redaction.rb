@@ -43,7 +43,7 @@ module ApiAdaptor
 
       extra = extra_params.map { |name| name.to_s.downcase }
       text.gsub(%r{(://)[^/?#@\s"']+@}, "\\1#{REDACTED}@")
-          .gsub(/([?&])([^=&#\s"']+)=[^&#\s"']*/) do |pair|
+          .gsub(/([?&])([^=&#?\s"']+)=[^&#\s"']*/) do |pair|
             separator = Regexp.last_match(1)
             name = Regexp.last_match(2)
             sensitive_param?(name, extra) ? "#{separator}#{name}=#{REDACTED}" : pair

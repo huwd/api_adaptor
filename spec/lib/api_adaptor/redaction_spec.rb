@@ -47,6 +47,18 @@ RSpec.describe ApiAdaptor::Redaction do
       expect(described_class.redact(url, ["Tenant"])).to eq("https://api.example.com/x?tenant=[REDACTED]&tenancy=1")
     end
 
+    it "handles a long string of separators with no value in linear time" do
+      hostile = "&#{"?!" * 50_000}"
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      expect(described_class.redact(hostile)).to eq(hostile)
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 0.5
+    end
+
+    it "treats a second ? as the start of a new parameter" do
+      expect(described_class.redact("https://api.example.com/x?a?token=abc"))
+        .to eq("https://api.example.com/x?a?token=[REDACTED]")
+    end
+
     it "leaves nil alone" do
       expect(described_class.redact(nil)).to be_nil
     end
