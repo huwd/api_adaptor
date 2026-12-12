@@ -40,6 +40,9 @@ module ApiAdaptor
       # Initializes a new CacheControl object by parsing a header value
       #
       # @param value [String, nil] Cache-Control header value
+      #
+      # mutant:disable - Hash#initialize with no arguments does nothing, so
+      # removing super() changes nothing, but Lint/MissingSuper requires it.
       def initialize(value = nil)
         super()
         parse(value)
@@ -79,7 +82,7 @@ module ApiAdaptor
       #
       # @return [Integer, nil] Maximum age in seconds, or nil if not present
       def max_age
-        self["max-age"].to_i if key?("max-age")
+        self["max-age"]&.to_i
       end
 
       # Returns the r-maxage directive value
@@ -89,7 +92,7 @@ module ApiAdaptor
       #
       # @return [Integer, nil] Reverse maximum age in seconds, or nil if not present
       def reverse_max_age
-        self["r-maxage"].to_i if key?("r-maxage")
+        self["r-maxage"]&.to_i
       end
       alias r_maxage reverse_max_age
 
@@ -100,7 +103,7 @@ module ApiAdaptor
       #
       # @return [Integer, nil] Shared maximum age in seconds, or nil if not present
       def shared_max_age
-        self["s-maxage"].to_i if key?("s-maxage")
+        self["s-maxage"]&.to_i
       end
       alias s_maxage shared_max_age
 
@@ -122,9 +125,9 @@ module ApiAdaptor
       private
 
       def parse(header)
-        return if header.nil? || header.empty?
+        return if header.nil?
 
-        header.scan(PATTERN).each do |name, value|
+        header.scan(PATTERN) do |name, value|
           self[name.downcase] = value || true
         end
       end
@@ -163,7 +166,8 @@ module ApiAdaptor
     #   response = Response.new(http_response, web_urls_relative_to: "https://www.example.com")
     def initialize(http_response, options = {})
       @http_response = http_response
-      @web_urls_relative_to = options[:web_urls_relative_to] ? URI.parse(options[:web_urls_relative_to]) : nil
+      relative_to = options[:web_urls_relative_to]
+      @web_urls_relative_to = URI.parse(relative_to) if relative_to
     end
 
     # Returns the raw response body string

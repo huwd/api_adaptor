@@ -24,6 +24,19 @@ RSpec.describe ApiAdaptor::JsonClient do
   end
 
   describe "client" do
+    it "sends an empty password when basic_auth has only a user" do
+      client = described_class.new(basic_auth: { user: "user" })
+      stub_request(:get, "http://some.endpoint/some.json").with(basic_auth: ["user", ""]).to_return(body: "{}")
+      expect(client.get_json("http://some.endpoint/some.json").to_hash).to eq({})
+    end
+
+    it "sends no credentials when basic_auth has no user" do
+      client = described_class.new(basic_auth: { password: "password" })
+      stub_request(:get, "http://some.endpoint/some.json").to_return(body: "{}")
+      client.get_json("http://some.endpoint/some.json")
+      assert_requested(:get, "http://some.endpoint/some.json") { |req| !req.headers.key?("Authorization") }
+    end
+
     it "can use basic auth" do
       client = described_class.new(basic_auth: { user: "user", password: "password" })
       stub_request(:put, "http://some.endpoint/some.json").with(basic_auth: %w[user password]).to_return(
@@ -46,8 +59,10 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     it "raises error if attempting to disable timeout" do
-      expect { described_class.new(disable_timeout: true) }.to(raise_error(RuntimeError))
-      expect { described_class.new(timeout: -1) }.to(raise_error(RuntimeError))
+      message = "It is no longer possible to disable the timeout."
+      expect { described_class.new(disable_timeout: true) }.to(raise_error(RuntimeError, message))
+      expect { described_class.new(timeout: -1) }.to(raise_error(RuntimeError, message))
+      expect { described_class.new(disable_timeout: false, timeout: 0) }.not_to raise_error
     end
 
     it "defaults to using null logger" do
@@ -872,11 +887,18 @@ RSpec.describe ApiAdaptor::JsonClient do
         end
       end
 
-      it "avoids setting content type headers without a body" do
+      it "sends the params it is given as JSON" do
+        url = "http://some.endpoint/some.json"
+        stub_request(:delete, url)
+        client.delete_json(url, { "a" => 1 })
+        assert_requested(:delete, url, body: '{"a":1}')
+      end
+
+      it "sends an empty JSON object when given no params" do
         url = "http://some.endpoint/some.json"
         stub_request(:delete, url)
         client.delete_json(url)
-        assert_requested(:delete, url, headers: described_class.default_request_headers)
+        assert_requested(:delete, url, body: "{}", headers: described_class.default_request_with_json_body_headers)
       end
     end
 
@@ -1002,6 +1024,12 @@ RSpec.describe ApiAdaptor::JsonClient do
       chain(4)
       expect { client.get_json(urls[0]) }.to(raise_error(ApiAdaptor::TooManyRedirects, /max 3/))
       assert_not_requested(:get, urls[4])
+    end
+
+    it "reads a max_redirects that is not a number as 0" do
+      chain(1)
+      client = described_class.new(max_redirects: "none")
+      expect { client.get_json(urls[0]) }.to(raise_error(ApiAdaptor::TooManyRedirects, /max 0/))
     end
 
     it "treats a negative max_redirects as 0" do

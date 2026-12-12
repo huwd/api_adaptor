@@ -417,7 +417,7 @@ module ApiAdaptor
     end
 
     def refuse_redirect_to?(origin, initial_origin)
-      origin != initial_origin && !allow_cross_origin_redirects?
+      !origin.eql?(initial_origin) && !allow_cross_origin_redirects?
     end
 
     def do_request(method, url, params, additional_headers = {})
@@ -503,6 +503,9 @@ module ApiAdaptor
 
     # Logs a failed request at error level and raises error_class in place
     # of the low-level error.
+    #
+    # mutant:disable - its one surviving mutation, error.class for
+    # error.class.name, renders the same in to_json, so no spec can catch it.
     def log_error_and_raise(loggable, status, error, error_class, message = error.message)
       logger.error loggable.merge(status: status, error_message: redact(error.message), error_class: error.class.name,
                                   end_time: Time.now.to_f).to_json

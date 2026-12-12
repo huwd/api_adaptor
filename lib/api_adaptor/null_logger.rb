@@ -36,17 +36,13 @@ module ApiAdaptor
     #
     # @param _args [Array] Message arguments (ignored)
     # @return [nil]
-    def unknown(*_args)
-      nil
-    end
+    def unknown(*_args); end
 
     # Logs a fatal message (discarded)
     #
     # @param _args [Array] Message arguments (ignored)
     # @return [nil]
-    def fatal(*_args)
-      nil
-    end
+    def fatal(*_args); end
 
     # @return [Boolean] false (fatal logging is never enabled)
     def fatal?
@@ -57,9 +53,7 @@ module ApiAdaptor
     #
     # @param _args [Array] Message arguments (ignored)
     # @return [nil]
-    def error(*_args)
-      nil
-    end
+    def error(*_args); end
 
     # @return [Boolean] false (error logging is never enabled)
     def error?
@@ -70,9 +64,7 @@ module ApiAdaptor
     #
     # @param _args [Array] Message arguments (ignored)
     # @return [nil]
-    def warn(*_args)
-      nil
-    end
+    def warn(*_args); end
 
     # @return [Boolean] false (warn logging is never enabled)
     def warn?
@@ -83,9 +75,7 @@ module ApiAdaptor
     #
     # @param _args [Array] Message arguments (ignored)
     # @return [nil]
-    def info(*_args)
-      nil
-    end
+    def info(*_args); end
 
     # @return [Boolean] false (info logging is never enabled)
     def info?
@@ -96,9 +86,7 @@ module ApiAdaptor
     #
     # @param _args [Array] Message arguments (ignored)
     # @return [nil]
-    def debug(*_args)
-      nil
-    end
+    def debug(*_args); end
 
     # @return [Boolean] false (debug logging is never enabled)
     def debug?

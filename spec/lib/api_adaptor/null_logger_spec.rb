@@ -49,4 +49,17 @@ RSpec.describe ApiAdaptor::NullLogger do
   it "returns false for fatal?" do
     expect(logger).not_to be_fatal
   end
+
+  %i[unknown fatal error warn info debug].each do |level|
+    it "does nothing for #{level}, whatever it is given", :aggregate_failures do
+      expect { expect(logger.public_send(level, "message", key: "value")).to be_nil }
+        .not_to output.to_stderr
+    end
+  end
+
+  %i[fatal? error? warn? info? debug?].each do |predicate|
+    it "answers false to #{predicate}" do
+      expect(logger.public_send(predicate)).to be(false)
+    end
+  end
 end
