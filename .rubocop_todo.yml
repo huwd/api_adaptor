@@ -6,16 +6,15 @@
 # Note that changes in the inspected code, or installation of new
 # versions of RuboCop, may require this file to be generated again.
 
-# Offense count: 3
+# Offense count: 2
 # Configuration parameters: AllowedMethods, AllowedPatterns, CountRepeatedAttributes, Max.
 Metrics/AbcSize:
   Exclude:
     - 'lib/api_adaptor/json_client.rb'
-    - 'lib/api_adaptor/response.rb'
     - 'spec/lib/api_adaptor/json_client_spec.rb'
 
 # Offense count: 1
-# Configuration parameters: CountComments, Max, CountAsOne, AllowedMethods, AllowedPatterns.
+# Configuration parameters: CountComments, Max, CountAsOne, AllowedMethods, AllowedPatterns, inherit_mode.
 # AllowedMethods: refine
 Metrics/BlockLength:
   Exclude:
@@ -50,3 +49,102 @@ Metrics/PerceivedComplexity:
   Exclude:
     - 'lib/api_adaptor/json_client.rb'
     - 'lib/api_adaptor/response.rb'
+
+# Offense count: 2
+# This cop supports unsafe autocorrection (--autocorrect-all).
+RSpec/BeEq:
+  Exclude:
+    - 'spec/lib/api_adaptor/json_client_spec.rb'
+
+# Offense count: 1
+# Configuration parameters: IgnoredMetadata.
+RSpec/DescribeClass:
+  Exclude:
+    - 'spec/lib/api_adaptor/version_spec.rb'
+
+# Offense count: 53
+# Configuration parameters: Max, CountAsOne.
+RSpec/ExampleLength:
+  Exclude:
+    - 'spec/api_adaptor_spec.rb'
+    - 'spec/lib/api_adaptor/headers_spec.rb'
+    - 'spec/lib/api_adaptor/json_client_spec.rb'
+    - 'spec/lib/api_adaptor/list_response_spec.rb'
+    - 'spec/lib/api_adaptor/response_spec.rb'
+    - 'spec/lib/base_spec.rb'
+
+# Offense count: 2
+# Configuration parameters: Max, AllowedIdentifiers, AllowedPatterns.
+RSpec/IndexedLet:
+  Exclude:
+    - 'spec/lib/base_spec.rb'
+
+# Offense count: 50
+# Configuration parameters: AssignmentOnly.
+RSpec/InstanceVariable:
+  Exclude:
+    - 'spec/lib/api_adaptor/list_response_spec.rb'
+    - 'spec/lib/api_adaptor/response_spec.rb'
+
+# Offense count: 1
+# This cop supports unsafe autocorrection (--autocorrect-all).
+RSpec/MatchWithSimpleRegex:
+  Exclude:
+    - 'spec/lib/base_spec.rb'
+
+# Offense count: 14
+# Configuration parameters: .
+# SupportedStyles: have_received, receive
+RSpec/MessageSpies:
+  EnforcedStyle: receive
+
+# Offense count: 49
+# Configuration parameters: Max.
+RSpec/MultipleExpectations:
+  Exclude:
+    - 'spec/lib/api_adaptor/json_client_spec.rb'
+    - 'spec/lib/api_adaptor/list_response_spec.rb'
+    - 'spec/lib/api_adaptor/response_spec.rb'
+    - 'spec/lib/base_spec.rb'
+
+# Offense count: 4
+# Configuration parameters: Max, AllowedGroups.
+RSpec/NestedGroups:
+  Exclude:
+    - 'spec/api_adaptor_spec.rb'
+    - 'spec/lib/api_adaptor/json_client_spec.rb'
+
+# Offense count: 1
+# Configuration parameters: AllowedPatterns.
+# AllowedPatterns: ^expect_, ^assert_
+RSpec/NoExpectationExample:
+  Exclude:
+    - 'spec/lib/api_adaptor/list_response_spec.rb'
+
+# Offense count: 6
+# This cop supports unsafe autocorrection (--autocorrect-all).
+# Configuration parameters: Strict, EnforcedStyle, AllowedExplicitMatchers.
+# SupportedStyles: inflected, explicit
+RSpec/PredicateMatcher:
+  Exclude:
+    - 'spec/lib/api_adaptor/list_response_spec.rb'
+
+# Offense count: 2
+# Configuration parameters: CustomTransform, IgnoreMethods, IgnoreMetadata, InflectorPath, EnforcedInflector.
+# SupportedInflectors: default, active_support
+RSpec/SpecFilePathFormat:
+  Exclude:
+    - 'spec/api_adaptor_spec.rb'
+    - 'spec/lib/base_spec.rb'
+
+# Offense count: 9
+RSpec/StubbedMock:
+  Exclude:
+    - 'spec/lib/api_adaptor/json_client_spec.rb'
+
+# Offense count: 4
+# Configuration parameters: IgnoreNameless, IgnoreSymbolicNames.
+RSpec/VerifiedDoubles:
+  Exclude:
+    - 'spec/lib/api_adaptor/json_client_spec.rb'
+    - 'spec/lib/base_spec.rb'

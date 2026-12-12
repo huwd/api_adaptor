@@ -4,28 +4,28 @@ require "json"
 
 RSpec.describe ApiAdaptor::Base do
   describe "Acceptance tests" do
-    let(:client) { ApiAdaptor::Base.new }
+    let(:client) { described_class.new }
     let(:github_pages_url) { "https://huwd.github.io/api_adaptor" }
-    let(:client_with_base) { ApiAdaptor::Base.new(github_pages_url) }
+    let(:client_with_base) { described_class.new(github_pages_url) }
     let(:fixture_path) { File.expand_path("../fixtures/v1/integration/foo.json", __dir__) }
     let(:file_data) { File.read(fixture_path) }
 
     describe "initalization" do
       it "can be initalized with no parameters" do
-        expect { ApiAdaptor::Base.new }.not_to raise_error
+        expect { described_class.new }.not_to raise_error
       end
 
       describe "with endpoint_url parameter" do
         it "can be initalized without an error" do
-          expect { ApiAdaptor::Base.new("http://example.com") }.not_to raise_error
+          expect { described_class.new("http://example.com") }.not_to raise_error
         end
 
         it "raises error if given invalid URL" do
-          expect { ApiAdaptor::Base.new("invalid-url") }.to raise_error(ApiAdaptor::Base::InvalidAPIURL)
+          expect { described_class.new("invalid-url") }.to raise_error(ApiAdaptor::Base::InvalidAPIURL)
         end
 
         it "exposes the endpoint URL via options" do
-          expect(ApiAdaptor::Base.new("http://example.com").options[:endpoint_url]).to eq("http://example.com")
+          expect(described_class.new("http://example.com").options[:endpoint_url]).to eq("http://example.com")
         end
       end
     end
