@@ -45,6 +45,20 @@ bundle exec yard server     # Preview docs at http://localhost:8808
 bundle exec yard stats      # View documentation coverage
 ```
 
+### Property-based tests
+
+```bash
+bundle exec rspec spec/properties                                           # Fixed seed, as CI runs them
+RANTLY_COUNT=1000 PROPERTY_SEED=$RANDOM bundle exec rspec spec/properties   # More, new cases
+```
+
+`spec/properties` generates inputs with Rantly for the parsers
+(`CacheControl`, query strings, `Link` headers) and redirect handling.
+Each example seeds Ruby's random number generator from `PROPERTY_SEED`
+and its own description, so a failure is repeatable: rerun with the
+seed it prints. Give any bug a property finds its own example-based
+regression spec as well.
+
 ### Mutation testing
 
 ```bash
