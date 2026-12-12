@@ -384,6 +384,12 @@ RSpec.describe ApiAdaptor::JsonClient do
         expect { client.get_json(url) }.to(raise_error(ApiAdaptor::RedirectLocationMissing))
       end
 
+      it "raises RedirectLocationMissing when a redirect error carries no response" do
+        url = "http://some.endpoint/some.json"
+        stub_request(:get, url).to_raise(RestClient::Found.new(nil, 302))
+        expect { client.get_json(url) }.to(raise_error(ApiAdaptor::RedirectLocationMissing))
+      end
+
       it "strips bearer auth across cross-origin redirects" do
         client = ApiAdaptor::JsonClient.new(bearer_token: "SOME_BEARER_TOKEN")
         url = "http://some.endpoint/some.json"
@@ -1025,6 +1031,12 @@ RSpec.describe ApiAdaptor::JsonClient do
     it "raises TimedOutException and logs a read timeout" do
       stub_request(:get, url).to_raise(RestClient::Exceptions::ReadTimeout)
       expect { client.get_json(url) }.to(raise_error(ApiAdaptor::TimedOutException))
+      expect(log.string).to include('"status":"timeout"')
+    end
+
+    it "raises TimedOutException and logs a timeout rest-client did not wrap" do
+      allow(RestClient::Request).to receive(:execute).and_raise(Timeout::Error, "execution expired")
+      expect { client.get_json(url) }.to(raise_error(ApiAdaptor::TimedOutException, "execution expired"))
       expect(log.string).to include('"status":"timeout"')
     end
 
