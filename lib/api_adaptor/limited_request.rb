@@ -21,13 +21,13 @@ module ApiAdaptor
 
     # rest-client always passes a block here: the one that reads the body,
     # or the caller's :block_response.
-    def net_http_do_request(http, req, body, &block)
+    def net_http_do_request(http, req, body)
       limit = args[:max_response_size]
       return super if limit.nil?
 
-      super(http, req, body) do |response|
+      super do |response|
         response.body = read_limited_body(response, limit)
-        block.call(response)
+        yield(response)
       end
     end
 
