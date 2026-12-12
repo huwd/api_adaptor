@@ -301,6 +301,8 @@ client = MyApi.new("https://example.com", allow_cross_origin_redirects: false)
 
 ## Contributing
 
+To report a security vulnerability, follow the [security policy](SECURITY.md). Do not open a public issue.
+
 Bug reports and pull requests are welcome on GitHub at <https://github.com/huwd/api_adaptor>. This project is intended to be a safe, welcoming space for collaboration, and contributors are expected to adhere to the [code of conduct](https://github.com/huwd/api_adaptor/blob/main/CODE_OF_CONDUCT.md).
 
 ## License
