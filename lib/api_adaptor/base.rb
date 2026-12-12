@@ -49,7 +49,7 @@ module ApiAdaptor
     #
     # @return [JSONClient] A new HTTP client instance
     def create_client
-      ApiAdaptor::JsonClient.new(options)
+      JsonClient.new(options)
     end
 
     # @!method get_json(url, &block)
@@ -143,7 +143,7 @@ module ApiAdaptor
     #
     # @return [Logger] Logger instance (defaults to NullLogger)
     def self.logger
-      @logger ||= ApiAdaptor::NullLogger.new
+      @logger ||= NullLogger.new
     end
 
     # Initializes a new API client

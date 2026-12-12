@@ -22,6 +22,18 @@ RSpec.describe ApiAdaptor::Response do
     end
   end
 
+  it "leaves web_url values alone when web_urls_relative_to is nil" do
+    body = { "web_url" => "http://example.com/a" }.to_json
+    response = described_class.new(double(body:, code: 200, headers: {}), web_urls_relative_to: nil)
+    expect(response["web_url"]).to eq("http://example.com/a")
+  end
+
+  it "is always present and never blank", :aggregate_failures do
+    response = described_class.new(double(body: "{}", code: 200, headers: {}))
+    expect(response.present?).to be(true)
+    expect(response.blank?).to be(false)
+  end
+
   describe ".expires_at" do
     it "is calculated from cache-control max-age" do
       Timecop.freeze(Time.parse("15:00")) do
@@ -335,10 +347,12 @@ RSpec.describe ApiAdaptor::Response do
     end
 
     context "with a max-age that is not a number" do
-      let(:header) { "max-age=abc" }
+      let(:header) { "max-age=abc, s-maxage=abc, r-maxage=abc" }
 
-      it "reads it as 0, so the response counts as already expired" do
+      it "reads it as 0, so the response counts as already expired", :aggregate_failures do
         expect(cache_control.max_age).to eq(0)
+        expect(cache_control.shared_max_age).to eq(0)
+        expect(cache_control.reverse_max_age).to eq(0)
       end
     end
 
@@ -350,6 +364,10 @@ RSpec.describe ApiAdaptor::Response do
       cache_control["no-store"] = false
       cache_control["private"] = nil
       expect(cache_control.to_s).to eq("must-revalidate, no-cache, public, max-age=900, r-maxage=30, s-maxage=60")
+    end
+
+    it "can be built with no header" do
+      expect(described_class.new).to be_empty
     end
 
     [nil, ""].each do |empty|

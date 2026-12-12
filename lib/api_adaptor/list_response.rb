@@ -54,7 +54,7 @@ module ApiAdaptor
     #
     # @return [Array<Hash>] Array of result items
     def results
-      to_hash["results"]
+      self["results"]
     end
 
     # Checks if there is a next page available
@@ -156,7 +156,7 @@ module ApiAdaptor
     private
 
     def link_header
-      @link_header ||= LinkHeader.parse @http_response.headers[:link]
+      @link_header ||= LinkHeader.parse headers[:link]
     end
 
     def page_link(rel)
