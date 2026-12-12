@@ -41,6 +41,11 @@ module ApiAdaptor
   # @see JSONClient#initialize for the max_response_size option
   class ResponseTooLarge < BaseError; end
 
+  # Raised when a pagination link points to a different origin (scheme,
+  # host and port) from the one the list was first requested from. Paging stays on
+  # the list's origin, as redirects do by default.
+  class CrossOriginLink < BaseError; end
+
   # Base class for all HTTP 4xx and 5xx error responses
   #
   # Provides access to the HTTP status code, error details, and response body.

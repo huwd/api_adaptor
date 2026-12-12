@@ -195,7 +195,7 @@ module ApiAdaptor
     #   list.total_pages   # => 10
     def get_list(url)
       get_json(url) do |r|
-        ApiAdaptor::ListResponse.new(r, self)
+        ListResponse.new(r, self, list_url: url)
       end
     end
 
