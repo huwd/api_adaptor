@@ -261,7 +261,7 @@ bundle exec yard stats   # View documentation coverage
 
 - **Tests:** RSpec with WebMock for HTTP mocking
 - **Linting:** RuboCop with rubocop-yard for documentation
-- **Coverage:** SimpleCov (minimum 80% line, 75% branch)
+- **Coverage:** SimpleCov. CI fails below 95% line or 90% branch coverage overall, or 90% line or 80% branch coverage in any one file.
 - **Documentation:** YARD for all public APIs
 
 ## Troubleshooting
