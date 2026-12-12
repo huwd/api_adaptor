@@ -228,6 +228,18 @@ RSpec.describe ApiAdaptor::JsonClient do
         expect { client.get_json(url) }.to raise_error(ApiAdaptor::TimedOutException)
       end
 
+      ["ftp://example.com/x", "file:///etc/passwd", "mailto:a@example.com"].each do |url|
+        it "raises InvalidUrl for #{url}, which is not HTTP" do
+          expect { client.get_json(url) }.to raise_error(ApiAdaptor::InvalidUrl, "not an HTTP or HTTPS URL: #{url}")
+          assert_not_requested(:any, /example\.com/)
+        end
+      end
+
+      it "treats a URL with no scheme as http, as rest-client does" do
+        stub_request(:get, "http://example.com/x").to_return(body: "{}")
+        expect(client.get_json("example.com/x").to_hash).to eq({})
+      end
+
       it "raises InvalidUrl for invalid URLs" do
         url = "http://www.example.com/there-is-a-space-in-this-slug /"
         stub_request(:get, url).to_timeout
@@ -352,6 +364,18 @@ RSpec.describe ApiAdaptor::JsonClient do
     end
 
     describe "when following redirects" do
+      # Found by spec/properties/redirects_spec.rb: rest-client raised a bare
+      # ArgumentError for some of these, and sent mailto:a@other.example to
+      # http://other.example.
+      ["ftp://other.example/x", "file:///etc/passwd", "mailto:a@other.example", "javascript:alert(1)"].each do |location|
+        it "raises InvalidUrl, without following it, for a redirect to #{location}" do
+          url = "http://some.endpoint/some.json"
+          stub_request(:get, url).to_return(status: 302, headers: { "Location" => location })
+          expect { client.get_json(url) }.to raise_error(ApiAdaptor::InvalidUrl, /not an HTTP or HTTPS URL/)
+          assert_not_requested(:any, /other\.example/)
+        end
+      end
+
       it "follows permanent redirect" do
         url = "http://some.endpoint/some.json"
         new_url = "http://some.endpoint/other.json"

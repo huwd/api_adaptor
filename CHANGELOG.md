@@ -18,6 +18,7 @@
 - `Response#expires_at` and `#expires_in` return `nil` instead of raising `ArgumentError` when a `Date` or `Expires` header does not parse.
 - Relative pagination links, such as `</items?page=2>; rel="next"`, are now resolved against the page's URL. They previously raised `ArgumentError`.
 - `ListResponse#with_subsequent_pages` stops when a `next` link names a page it has already fetched. A cycle of links previously made it yield the same results forever.
+- A URL or redirect with a scheme other than `http` or `https`, such as `ftp:`, `file:` or `mailto:`, now raises `ApiAdaptor::InvalidUrl`. rest-client raised a bare `ArgumentError` for some of these, and sent others, such as `mailto:a@example.com`, to `http://example.com`. A URL with no scheme is still treated as `http`.
 
 ### Security
 - Cross-origin redirects now remove caller-supplied `Authorization` and `Proxy-Authorization` headers whatever their case. Previously only the exact spellings `Authorization` and `Proxy-Authorization` were removed, so a header passed as `authorization`, `proxy-authorization` or a symbol such as `:authorization` was sent to the redirect target.

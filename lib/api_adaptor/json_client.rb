@@ -402,8 +402,16 @@ module ApiAdaptor
       response.headers[:location] if response
     end
 
+    # The scheme, host and port of url. Raises URI::InvalidURIError for a
+    # scheme other than http or https: rest-client refuses some of those
+    # with a bare ArgumentError, and puts http:// in front of others, such
+    # as mailto:a@example.com, so the request would go to a different host
+    # from the one checked here. A URL with no scheme is left to
+    # rest-client, which treats it as http.
     def origin_for(url)
       uri = URI.parse(url)
+      raise URI::InvalidURIError, "not an HTTP or HTTPS URL: #{url}" unless uri.scheme.nil? || uri.is_a?(URI::HTTP)
+
       [uri.scheme, uri.host, uri.port]
     end
 
