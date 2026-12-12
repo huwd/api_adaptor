@@ -159,7 +159,7 @@ module ApiAdaptor
     # @example With authentication
     #   client = Base.new("https://api.example.com", bearer_token: "abc123")
     def initialize(endpoint_url = nil, options = {})
-      options[:endpoint_url] = endpoint_url
+      options = options.merge(endpoint_url: endpoint_url)
       raise InvalidAPIURL if !endpoint_url.nil? && endpoint_url !~ URI::RFC3986_Parser::RFC3986_URI
 
       base_options = { logger: ApiAdaptor::Base.logger }

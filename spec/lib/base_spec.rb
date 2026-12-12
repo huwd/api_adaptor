@@ -55,6 +55,12 @@ RSpec.describe ApiAdaptor::Base do
     expect(api.options[:foo]).to eq "bar"
   end
 
+  it "does not change the options hash it is given" do
+    options = { timeout: 5 }
+    ConcreteApi.new("http://foo", options)
+    expect(options).to eq(timeout: 5)
+  end
+
   it "should barf if not given valid url" do
     expect { ConcreteApi.new("invalid-url") }.to raise_error(ApiAdaptor::Base::InvalidAPIURL)
   end
