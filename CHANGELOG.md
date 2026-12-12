@@ -6,6 +6,7 @@
 ### Fixed
 - An unparseable request URL is now logged with status `invalid_uri`, like every other failed request. It still raises `ApiAdaptor::InvalidUrl` with the same message.
 - An error with no HTTP status code is now logged with `"status":null` rather than `"status":0`.
+- `post_json`, `put_json`, `patch_json` and `delete_json` no longer add `Content-Type` to the headers hash passed in by the caller.
 
 ### Security
 - Cross-origin redirects now remove caller-supplied `Authorization` and `Proxy-Authorization` headers whatever their case. Previously only the exact spellings `Authorization` and `Proxy-Authorization` were removed, so a header passed as `authorization`, `proxy-authorization` or a symbol such as `:authorization` was sent to the redirect target.
