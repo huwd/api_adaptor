@@ -95,6 +95,12 @@ RSpec.describe ApiAdaptor::Base do
     expect(api.client.logger).to eq another_logger
   end
 
+  it "sorts parameters by key and escapes keys and values of any type" do
+    api = ConcreteApi.new("http://foo")
+    expect(api.url_for_slug("slug", { z: 1, a: :b, "a key": "x&y", ids: [1, "a b"] }))
+      .to eq("http://foo/slug.json?a=b&a+key=x%26y&ids%5B%5D=1&ids%5B%5D=a+b&z=1")
+  end
+
   describe "#get_list after a redirect to another origin" do
     let(:api) { ConcreteApi.new("http://example.com") }
 

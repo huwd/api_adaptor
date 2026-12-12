@@ -39,7 +39,7 @@ module ApiAdaptor
       #
       # @return [Hash] Empty hash
       def clear_headers
-        Thread.current[:headers] = {}
+        header_data.clear
       end
 
       private

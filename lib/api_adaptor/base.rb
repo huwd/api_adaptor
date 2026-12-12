@@ -179,7 +179,8 @@ module ApiAdaptor
     #   url_for_slug("users/123", include: "posts")
     #   # => "https://api.example.com/users/123.json?include=posts"
     def url_for_slug(slug, options = {})
-      "#{base_url}/#{slug}.json#{query_string(options)}"
+      url = "#{base_url}/#{slug}.json"
+      options.empty? ? url : "#{url}?#{query_string(options)}"
     end
 
     # Performs a GET request and wraps the response in a ListResponse
@@ -210,10 +211,10 @@ module ApiAdaptor
 
     attr_accessor :endpoint
 
+    # Encodes params in key order, with Rails-style key[] for arrays.
+    # An array value gives an array of pairs, which join flattens.
     def query_string(params)
-      return "" if params.empty?
-
-      param_pairs = params.sort.map do |key, value|
+      params.sort.map do |key, value|
         case value
         when Array
           value.map do |v|
@@ -222,9 +223,7 @@ module ApiAdaptor
         else
           "#{CGI.escape(key.to_s)}=#{CGI.escape(value.to_s)}"
         end
-      end.flatten
-
-      "?#{param_pairs.join("&")}"
+      end.join("&")
     end
   end
 end
