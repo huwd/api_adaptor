@@ -168,8 +168,8 @@ module ApiAdaptor
     #   users = client.get_json("https://api.example.com/users") do |r|
     #     UserListResponse.new(r)
     #   end
-    def get_json(url, additional_headers = {}, &create_response)
-      do_json_request(:get, url, nil, additional_headers, &create_response)
+    def get_json(url, additional_headers = {}, &)
+      do_json_request(:get, url, nil, additional_headers, &)
     end
 
     # Performs a POST request with JSON body
@@ -369,6 +369,7 @@ module ApiAdaptor
     # method and body, which is all that is followed for other methods.
     GET_REDIRECT_CODES = [301, 302, 303, 307, 308].freeze
     METHOD_PRESERVING_REDIRECT_CODES = [307, 308].freeze
+    private_constant :GET_REDIRECT_CODES, :METHOD_PRESERVING_REDIRECT_CODES
 
     def follow_redirect_code?(method, code)
       return GET_REDIRECT_CODES.include?(code) if %i[get head].include?(method)

@@ -148,7 +148,7 @@ module ApiAdaptor
     #   Dig into nested hash structure
     #   @param keys [Array] Keys to traverse
     #   @return [Object, nil] The value at the path or nil
-    def_delegators :to_hash, :[], :"<=>", :each, :dig
+    def_delegators :to_hash, :[], :<=>, :each, :dig
 
     # Initializes a new Response object
     #
@@ -257,7 +257,7 @@ module ApiAdaptor
 
       case value
       when Hash
-        Hash[value.map do |k, v|
+        value.to_h do |k, v|
           # NOTE: Don't bother transforming if the value is nil
           if k == "web_url" && v
             # Use relative URLs to route when the web_url value is on the
@@ -270,7 +270,7 @@ module ApiAdaptor
           else
             [k, transform_parsed(v)]
           end
-        end]
+        end
       when Array
         value.map { |v| transform_parsed(v) }
       else

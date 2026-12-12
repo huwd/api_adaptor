@@ -1,6 +1,6 @@
 AllCops:
   TargetRubyVersion: 3.2
-  NewCops: disable
+  NewCops: enable
   SuggestExtensions: false
 
 plugins:
@@ -18,4 +18,16 @@ Layout/LineLength:
   Enabled: false
 
 Metrics:
+  Enabled: false
+
+# Development dependencies live in the gemspec, next to the runtime ones,
+# so the gem's whole dependency list is in one place.
+Gemspec/DevelopmentDependencies:
+  EnforcedStyle: gemspec
+
+# Releases are pushed by GitHub Actions through RubyGems trusted publishing.
+# RubyGems' guides do not say whether a gem with rubygems_mfa_required set
+# can still be pushed that way without an OTP, so the requirement is not set
+# until that is confirmed with a test push.
+Gemspec/RequireMFA:
   Enabled: false
