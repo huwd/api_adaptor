@@ -3,19 +3,19 @@
 require "api_adaptor/headers"
 
 RSpec.describe ApiAdaptor::Headers do
-  before :each do
+  before do
     Thread.current[:headers] = nil if Thread.current[:headers]
   end
 
-  after :each do
-    ApiAdaptor::Headers.clear_headers
+  after do
+    described_class.clear_headers
   end
 
   it "supports read/write of headers" do
-    ApiAdaptor::Headers.set_header("Accept-Language", "en-US,en;q=0.5")
-    ApiAdaptor::Headers.set_header("Content-Type", "application/pdf")
+    described_class.set_header("Accept-Language", "en-US,en;q=0.5")
+    described_class.set_header("Content-Type", "application/pdf")
 
-    expect(ApiAdaptor::Headers.headers).to eq(
+    expect(described_class.headers).to eq(
       {
         "Accept-Language" => "en-US,en;q=0.5",
         "Content-Type" => "application/pdf"
@@ -24,9 +24,9 @@ RSpec.describe ApiAdaptor::Headers do
   end
 
   it "supports clearing of headers" do
-    ApiAdaptor::Headers.set_header("Accept-Language", "en-US,en;q=0.5")
-    ApiAdaptor::Headers.clear_headers
+    described_class.set_header("Accept-Language", "en-US,en;q=0.5")
+    described_class.clear_headers
 
-    expect(ApiAdaptor::Headers.headers).to eq({})
+    expect(described_class.headers).to eq({})
   end
 end
