@@ -1189,7 +1189,7 @@ RSpec.describe ApiAdaptor::JsonClient do
       )
     end
 
-    it "explains an unparseable request URL" do
+    it "explains and logs an unparseable request URL" do
       bad_url = "http://exa mple.com/"
       message = begin
         URI.parse(bad_url)
@@ -1197,6 +1197,7 @@ RSpec.describe ApiAdaptor::JsonClient do
         e.message
       end
       expect { client.get_json(bad_url) }.to raise_error(ApiAdaptor::InvalidUrl, message)
+      expect(log_entries.last).to include("request_uri" => bad_url, "status" => "invalid_uri")
     end
 
     it "passes on rest-client's message for a 408 response" do

@@ -404,12 +404,7 @@ module ApiAdaptor
       current_url = url
       current_params = params
       redirects_followed = 0
-
-      initial_origin = begin
-        origin_for(url)
-      rescue URI::InvalidURIError => e
-        raise InvalidUrl, e.message
-      end
+      initial_origin = nil
 
       loop do
         loggable = { request_uri: current_url, start_time: Time.now.to_f }
@@ -427,6 +422,7 @@ module ApiAdaptor
 
         begin
           current_origin = origin_for(current_url)
+          initial_origin ||= current_origin
           cross_origin = current_origin != initial_origin
           include_auth = !cross_origin || forward_auth_on_cross_origin_redirects?
           if include_auth

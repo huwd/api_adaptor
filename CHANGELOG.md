@@ -3,6 +3,9 @@
 ### Removed
 - Removed the private `ApiAdaptor::Base#uri_encode` helper and the runtime dependency on `addressable`. Nothing in the gem called it, and it raised `NameError` unless the application had loaded Addressable itself. A subclass that needs to encode a value for a URL path can use `ERB::Util.url_encode`, which also escapes `/`, `?` and `#`.
 
+### Fixed
+- An unparseable request URL is now logged with status `invalid_uri`, like every other failed request. It still raises `ApiAdaptor::InvalidUrl` with the same message.
+
 ### Security
 - Cross-origin redirects now remove caller-supplied `Authorization` and `Proxy-Authorization` headers whatever their case. Previously only the exact spellings `Authorization` and `Proxy-Authorization` were removed, so a header passed as `authorization`, `proxy-authorization` or a symbol such as `:authorization` was sent to the redirect target.
 - Cross-origin redirects now also remove a caller-supplied `Cookie` header. Set `forward_auth_on_cross_origin_redirects: true` to keep sending credentials to the new origin.
