@@ -1395,17 +1395,17 @@ RSpec.describe ApiAdaptor::JsonClient do
       expect(RestClient::Request).to receive(:execute)
         .with(hash_including(max_response_size: 10 * 1024 * 1024))
         .and_return(double(body: "{}", code: 200, headers: {}))
-      ApiAdaptor::JsonClient.new.get_json(url)
+      described_class.new.get_json(url)
     end
 
     it "accepts a body at the limit" do
       stub_request(:get, url).to_return(status: 200, body: "[#{"1," * 9}1]")
-      expect(ApiAdaptor::JsonClient.new(max_response_size: 21).get_json(url).to_hash.size).to eq(10)
+      expect(described_class.new(max_response_size: 21).get_json(url).to_hash.size).to eq(10)
     end
 
     it "raises ResponseTooLarge and logs it for a body over the limit" do
       stub_request(:get, url).to_return(status: 200, body: "x" * 101)
-      client = ApiAdaptor::JsonClient.new(max_response_size: 100, logger: Logger.new(log))
+      client = described_class.new(max_response_size: 100, logger: Logger.new(log))
       expect { client.get_json(url) }.to raise_error(
         ApiAdaptor::ResponseTooLarge, "Response body is larger than max_response_size (100 bytes): it passed it"
       )
@@ -1415,12 +1415,12 @@ RSpec.describe ApiAdaptor::JsonClient do
 
     it "accepts a declared Content-Length at the limit" do
       stub_request(:get, url).to_return(status: 200, body: "x" * 100, headers: { "Content-Length" => "100" })
-      expect(ApiAdaptor::JsonClient.new(max_response_size: 100).get_raw(url).body.size).to eq(100)
+      expect(described_class.new(max_response_size: 100).get_raw(url).body.size).to eq(100)
     end
 
     it "refuses a declared Content-Length over the limit" do
       stub_request(:get, url).to_return(status: 200, body: "x" * 101, headers: { "Content-Length" => "101" })
-      expect { ApiAdaptor::JsonClient.new(max_response_size: 100).get_raw(url) }.to raise_error(
+      expect { described_class.new(max_response_size: 100).get_raw(url) }.to raise_error(
         ApiAdaptor::ResponseTooLarge, "Response body is larger than max_response_size (100 bytes): it declares 101 bytes"
       )
     end
@@ -1442,19 +1442,19 @@ RSpec.describe ApiAdaptor::JsonClient do
 
     it "applies the limit to error responses too" do
       stub_request(:get, url).to_return(status: 404, body: "x" * 101)
-      expect { ApiAdaptor::JsonClient.new(max_response_size: 100).get_json(url) }
+      expect { described_class.new(max_response_size: 100).get_json(url) }
         .to raise_error(ApiAdaptor::ResponseTooLarge)
     end
 
     it "applies the limit to get_raw" do
       stub_request(:get, url).to_return(status: 200, body: "x" * 101)
-      expect { ApiAdaptor::JsonClient.new(max_response_size: 100).get_raw(url) }
+      expect { described_class.new(max_response_size: 100).get_raw(url) }
         .to raise_error(ApiAdaptor::ResponseTooLarge)
     end
 
     it "turns the limit off with max_response_size: nil" do
       stub_request(:get, url).to_return(status: 200, body: "x" * 101)
-      expect(ApiAdaptor::JsonClient.new(max_response_size: nil).get_raw(url).body.size).to eq(101)
+      expect(described_class.new(max_response_size: nil).get_raw(url).body.size).to eq(101)
     end
 
     context "with a real server" do
@@ -1471,17 +1471,19 @@ RSpec.describe ApiAdaptor::JsonClient do
       # Serves one response, then closes. Returns the URL and the thread.
       def serve(response)
         server = TCPServer.new("127.0.0.1", 0)
-        thread = Thread.new do
-          conn = server.accept
-          nil while (line = conn.gets) && line != "\r\n"
-          response.call(conn)
-        rescue IOError, SystemCallError
-          nil
-        ensure
-          conn&.close
-          server.close
-        end
+        thread = Thread.new { answer_once(server, response) }
         ["http://127.0.0.1:#{server.addr[1]}/", thread]
+      end
+
+      def answer_once(server, response)
+        conn = server.accept
+        nil while (line = conn.gets) && line != "\r\n"
+        response.call(conn)
+      rescue IOError, SystemCallError
+        nil
+      ensure
+        conn&.close
+        server.close
       end
 
       it "refuses a declared Content-Length over the limit without waiting for the body" do
@@ -1489,7 +1491,7 @@ RSpec.describe ApiAdaptor::JsonClient do
           conn.write("HTTP/1.1 200 OK\r\nContent-Length: 1000000\r\n\r\n")
           sleep 5 # never sends the body
         end)
-        client = ApiAdaptor::JsonClient.new(max_response_size: 1000, timeout: 2)
+        client = described_class.new(max_response_size: 1000, timeout: 2)
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
         expect { client.get_raw(url) }.to raise_error(ApiAdaptor::ResponseTooLarge, /declares 1000000 bytes/)
@@ -1508,7 +1510,7 @@ RSpec.describe ApiAdaptor::JsonClient do
             sent += 10_240
           end
         end)
-        client = ApiAdaptor::JsonClient.new(max_response_size: 10 * 1024)
+        client = described_class.new(max_response_size: 10 * 1024)
 
         expect { client.get_raw(url) }.to raise_error(ApiAdaptor::ResponseTooLarge, /passed it/)
         thread.join(2)
