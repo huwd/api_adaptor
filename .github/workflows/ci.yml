@@ -52,12 +52,13 @@ jobs:
           ruby -r api_adaptor -e 'puts ApiAdaptor::VERSION'
 
   mutant:
-    name: mutant (advisory)
-    # Mutation testing on the code a pull request changes. Advisory: a
-    # surviving mutation is reported here but does not block the merge.
+    name: mutant
+    # Mutation testing on the code a pull request changes. Every mutation
+    # must be killed: add a spec, or rewrite code whose mutation makes no
+    # difference. A method whose survivor is truly equivalent can be
+    # skipped with a "# mutant:disable - <reason>" comment above it.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    continue-on-error: true
 
     steps:
       - name: Checkout

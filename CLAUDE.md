@@ -45,6 +45,21 @@ bundle exec yard server     # Preview docs at http://localhost:8808
 bundle exec yard stats      # View documentation coverage
 ```
 
+### Mutation testing
+
+```bash
+bundle exec mutant run --since origin/main   # Code changed on this branch, as CI runs it
+bundle exec mutant run                       # Everything (about a minute)
+```
+
+CI fails a pull request with any surviving mutation in the code it
+changes. Kill a survivor with a spec, or rewrite code whose mutation
+makes no difference. Mutant runs only the specs of the most specific
+matching `describe`: specs under `describe "#bar"` in `Foo`'s spec
+file are the only ones it runs against `Foo#bar`, so they must cover
+it fully. Use `# mutant:disable - <reason>` above a method only for a
+truly equivalent mutation.
+
 ### Coverage
 
 ```bash
