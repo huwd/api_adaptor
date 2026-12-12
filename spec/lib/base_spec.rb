@@ -65,7 +65,7 @@ RSpec.describe ApiAdaptor::Base do
     expect { ConcreteApi.new("invalid-url") }.to raise_error(ApiAdaptor::Base::InvalidAPIURL)
   end
 
-  ["javascript:alert(1)", "file:///etc/passwd", "ftp://example.com/", "http://", "http://exa mple.com"].each do |url|
+  ["javascript:alert(1)", "file:///etc/passwd", "ftp://example.com/", "http://", "http:example.com", "http://exa mple.com"].each do |url|
     it "rejects #{url.inspect} as an endpoint" do
       expect { ConcreteApi.new(url) }.to raise_error(ApiAdaptor::Base::InvalidAPIURL)
     end

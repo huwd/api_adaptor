@@ -155,6 +155,7 @@ RSpec.describe ApiAdaptor::JsonClient do
         stub_request(:get, url)
         client.get_json(url)
         assert_requested(:get, url, headers: ApiAdaptor::JsonClient.default_request_headers)
+        assert_requested(:get, url) { |req| !req.headers.key?("Content-Type") && req.body.to_s.empty? }
       end
     end
 
@@ -170,9 +171,8 @@ RSpec.describe ApiAdaptor::JsonClient do
       it "can build a custom response object" do
         url = "http://some.endpoint/some.json"
         stub_request(:get, url).to_return(body: "Hello there!")
-        response = client.get_json(url, &:body)
-        expect(response.is_a?(String)).to(eq(true))
-        expect(response).to(eq("Hello there!"))
+        response = client.get_json(url) { |r| [:built, r.body] }
+        expect(response).to(eq([:built, "Hello there!"]))
       end
 
       it "raises HTTPNotFound on custom response 404" do
