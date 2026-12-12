@@ -275,7 +275,7 @@ module ApiAdaptor
             # but potentially confusing `//host/path` URLs for URLs with the
             # same scheme but different hosts.
             relative_url = @web_urls_relative_to.route_to(v)
-            [k, relative_url.host ? v : relative_url.to_s]
+            [k, relative_url.host ? v : String(relative_url)]
           else
             [k, transform_parsed(v)]
           end
