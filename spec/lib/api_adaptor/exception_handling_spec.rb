@@ -27,4 +27,35 @@ RSpec.describe ApiAdaptor::ExceptionHandling do
       expect(built.message).to eq("URL: http://some.endpoint/x\nResponse body:\n#{"x" * 10}... (600 bytes in total)")
     end
   end
+
+  describe "#error_class_for_code" do
+    let(:handler) { Class.new { include ApiAdaptor::ExceptionHandling }.new }
+
+    {
+      400 => ApiAdaptor::HTTPBadRequest,
+      401 => ApiAdaptor::HTTPUnauthorized,
+      403 => ApiAdaptor::HTTPForbidden,
+      404 => ApiAdaptor::HTTPNotFound,
+      409 => ApiAdaptor::HTTPConflict,
+      410 => ApiAdaptor::HTTPGone,
+      413 => ApiAdaptor::HTTPPayloadTooLarge,
+      422 => ApiAdaptor::HTTPUnprocessableEntity,
+      429 => ApiAdaptor::HTTPTooManyRequests,
+      402 => ApiAdaptor::HTTPClientError,
+      499 => ApiAdaptor::HTTPClientError,
+      500 => ApiAdaptor::HTTPInternalServerError,
+      502 => ApiAdaptor::HTTPBadGateway,
+      503 => ApiAdaptor::HTTPUnavailable,
+      504 => ApiAdaptor::HTTPGatewayTimeout,
+      501 => ApiAdaptor::HTTPServerError,
+      599 => ApiAdaptor::HTTPServerError,
+      399 => ApiAdaptor::HTTPErrorResponse,
+      600 => ApiAdaptor::HTTPErrorResponse,
+      nil => ApiAdaptor::HTTPErrorResponse
+    }.each do |code, error_class|
+      it "maps #{code.inspect} to #{error_class}" do
+        expect(handler.error_class_for_code(code)).to be(error_class)
+      end
+    end
+  end
 end

@@ -160,40 +160,28 @@ module ApiAdaptor
     #
     # @api private
     def error_class_for_code(code)
-      case code
-      when 400
-        ApiAdaptor::HTTPBadRequest
-      when 401
-        ApiAdaptor::HTTPUnauthorized
-      when 403
-        ApiAdaptor::HTTPForbidden
-      when 404
-        ApiAdaptor::HTTPNotFound
-      when 409
-        ApiAdaptor::HTTPConflict
-      when 410
-        ApiAdaptor::HTTPGone
-      when 413
-        ApiAdaptor::HTTPPayloadTooLarge
-      when 422
-        ApiAdaptor::HTTPUnprocessableEntity
-      when 429
-        ApiAdaptor::HTTPTooManyRequests
-      when (400..499)
-        ApiAdaptor::HTTPClientError
-      when 500
-        ApiAdaptor::HTTPInternalServerError
-      when 502
-        ApiAdaptor::HTTPBadGateway
-      when 503
-        ApiAdaptor::HTTPUnavailable
-      when 504
-        ApiAdaptor::HTTPGatewayTimeout
-      when (500..599)
-        ApiAdaptor::HTTPServerError
-      else
-        ApiAdaptor::HTTPErrorResponse
-      end
+      ERROR_CLASSES_BY_CODE.fetch(code) { ERROR_CLASSES_BY_STATUS_CLASS.fetch(code.to_i / 100, HTTPErrorResponse) }
     end
+
+    # Exceptions for specific status codes
+    ERROR_CLASSES_BY_CODE = {
+      400 => HTTPBadRequest,
+      401 => HTTPUnauthorized,
+      403 => HTTPForbidden,
+      404 => HTTPNotFound,
+      409 => HTTPConflict,
+      410 => HTTPGone,
+      413 => HTTPPayloadTooLarge,
+      422 => HTTPUnprocessableEntity,
+      429 => HTTPTooManyRequests,
+      500 => HTTPInternalServerError,
+      502 => HTTPBadGateway,
+      503 => HTTPUnavailable,
+      504 => HTTPGatewayTimeout
+    }.freeze
+
+    # Exceptions for the rest of each status class, by its first digit
+    ERROR_CLASSES_BY_STATUS_CLASS = { 4 => HTTPClientError, 5 => HTTPServerError }.freeze
+    private_constant :ERROR_CLASSES_BY_CODE, :ERROR_CLASSES_BY_STATUS_CLASS
   end
 end
