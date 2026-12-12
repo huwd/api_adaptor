@@ -1166,6 +1166,13 @@ RSpec.describe ApiAdaptor::JsonClient do
       expect(log_entries.last).to include("status" => 599)
     end
 
+    it "logs a null status for an error response with no status code" do
+      allow(RestClient::Request).to receive(:execute).and_raise(RestClient::ExceptionWithResponse.new(nil, nil))
+      expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPErrorResponse)
+      expect(log_entries.last).to include("status" => nil)
+      expect(log_entries.last).to have_key("status")
+    end
+
     it "logs a refused cross-origin redirect with the redirect's status" do
       client = ApiAdaptor::JsonClient.new(allow_cross_origin_redirects: false, logger: Logger.new(log))
       stub_request(:get, url).to_return(status: 302, headers: { "Location" => "http://other.endpoint/" })
