@@ -63,6 +63,13 @@ RSpec.describe ApiAdaptor::JsonClient do
       end
     end
 
+    it "does not add Content-Type to the caller's headers when sending a body" do
+      stub_request(:post, "http://some.other.endpoint/some.json").to_return(status: 200, body: "{}")
+      headers = { "HEADER-A" => "A" }
+      ApiAdaptor::JsonClient.new.post_json("http://some.other.endpoint/some.json", { a: 1 }, headers)
+      expect(headers).to(eq("HEADER-A" => "A"))
+    end
+
     it "additional headers passed in do not get modified" do
       stub_request(:get, "http://some.other.endpoint/some.json").to_return(status: 200)
       headers = { "HEADER-A" => "A" }

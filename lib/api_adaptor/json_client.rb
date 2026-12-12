@@ -274,7 +274,7 @@ module ApiAdaptor
     #                  from the Net::HTTPResponse
     def do_json_request(method, url, params = nil, additional_headers = {}, &create_response)
       begin
-        additional_headers.merge!(self.class.json_body_headers) if params
+        additional_headers = additional_headers.merge(self.class.json_body_headers) if params
         response = do_request(method, url, (params.to_json if params), additional_headers)
       rescue RestClient::Exception => e
         # Attempt to parse the body as JSON if possible
