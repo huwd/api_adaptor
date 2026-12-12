@@ -7,6 +7,22 @@ require "stringio"
 RSpec.describe ApiAdaptor::JsonClient do
   let(:client) { described_class.new }
 
+  describe "default headers" do
+    before do
+      allow(ApiAdaptor::Variables).to receive_messages(app_name: "App", app_version: "1.2", app_contact: "dev@example.com")
+    end
+
+    let(:defaults) { { "Accept" => "application/json", "User-Agent" => "App/1.2 (dev@example.com)" } }
+
+    it "asks for JSON and names the app, its version and contact in User-Agent" do
+      expect(described_class.default_request_headers).to eq(defaults)
+    end
+
+    it "adds a JSON Content-Type for requests with a body" do
+      expect(described_class.default_request_with_json_body_headers).to eq(defaults.merge("Content-Type" => "application/json"))
+    end
+  end
+
   describe "client" do
     it "can use basic auth" do
       client = described_class.new(basic_auth: { user: "user", password: "password" })
