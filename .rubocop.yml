@@ -13,6 +13,7 @@ AllCops:
 
 plugins:
   - rubocop-performance
+  - rubocop-rspec
   - rubocop-yard
 
 Style/StringLiterals:
