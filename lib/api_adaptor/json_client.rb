@@ -294,16 +294,10 @@ module ApiAdaptor
     # Take a hash of parameters for Request#execute; return a hash of
     # parameters with authentication information included
     def with_auth_options(method_params)
-      if @options[:bearer_token]
-        headers = method_params[:headers] || {}
-        method_params.merge(headers: headers.merge(
-          "Authorization" => "Bearer #{@options[:bearer_token]}"
-        ))
-      elsif @options[:basic_auth]
-        method_params.merge(
-          user: @options[:basic_auth][:user],
-          password: @options[:basic_auth][:password]
-        )
+      if (token = @options[:bearer_token])
+        method_params.merge(headers: method_params.fetch(:headers).merge("Authorization" => "Bearer #{token}"))
+      elsif (basic_auth = @options[:basic_auth])
+        method_params.merge(user: basic_auth[:user], password: basic_auth[:password])
       else
         method_params
       end
@@ -319,12 +313,7 @@ module ApiAdaptor
     end
 
     def with_headers(method_params, default_headers, additional_headers)
-      method_params.merge(
-        headers: default_headers
-                 .merge(method_params[:headers] || {})
-                 .merge(Headers.headers)
-                 .merge(additional_headers)
-      )
+      method_params.merge(headers: default_headers.merge(Headers.headers).merge(additional_headers))
     end
 
     # Header names are case-insensitive, and rest-client also accepts
@@ -344,7 +333,9 @@ module ApiAdaptor
         warn_verification_disabled
         ssl_options[:verify_ssl] = OpenSSL::SSL::VERIFY_NONE
       end
-      ssl_options[:ssl_ca_file] = options[:ssl_ca_file] if options[:ssl_ca_file]
+      if (ca_file = options[:ssl_ca_file])
+        ssl_options[:ssl_ca_file] = ca_file
+      end
       method_params.merge(ssl_options)
     end
 
@@ -380,23 +371,14 @@ module ApiAdaptor
     METHOD_PRESERVING_REDIRECT_CODES = [307, 308].freeze
 
     def follow_redirect_code?(method, code)
-      code = code.to_i
       return GET_REDIRECT_CODES.include?(code) if %i[get head].include?(method)
 
       follow_non_get_redirects? && METHOD_PRESERVING_REDIRECT_CODES.include?(code)
     end
 
+    # rest-client gives response headers as a hash with symbol keys.
     def response_location(response)
-      return nil unless response
-
-      headers = response.headers || {}
-      headers[:location] || headers["location"] || headers["Location"]
-    end
-
-    def resolve_location(current_url, location)
-      URI.join(current_url, location.to_s).to_s
-    rescue URI::Error
-      location.to_s
+      response.headers[:location] if response
     end
 
     def origin_for(url)
@@ -404,10 +386,12 @@ module ApiAdaptor
       [uri.scheme, uri.host, uri.port]
     end
 
-    # The origin of a redirect target, or InvalidUrl if it does not parse.
-    def redirect_origin(url, loggable)
-      origin_for(url)
-    rescue URI::InvalidURIError => e
+    # The absolute URL and origin of a redirect target, or InvalidUrl if
+    # the Location header does not resolve against the current URL.
+    def redirect_target(current_url, location, loggable)
+      next_url = URI.join(current_url, location).to_s
+      [next_url, origin_for(next_url)]
+    rescue URI::Error => e
       log_error_and_raise(loggable, "invalid_uri", e, InvalidUrl)
     end
 
@@ -445,11 +429,10 @@ module ApiAdaptor
           current_origin = origin_for(current_url)
           cross_origin = current_origin != initial_origin
           include_auth = !cross_origin || forward_auth_on_cross_origin_redirects?
-          method_params = with_auth_options(method_params) if include_auth
-          unless include_auth
-            method_params[:headers] = without_credential_headers(method_params[:headers])
-            method_params.delete(:user)
-            method_params.delete(:password)
+          if include_auth
+            method_params = with_auth_options(method_params)
+          else
+            method_params[:headers] = without_credential_headers(method_params.fetch(:headers))
           end
 
           method_params = with_ssl_options(method_params) if URI.parse(current_url).is_a? URI::HTTPS
@@ -461,12 +444,11 @@ module ApiAdaptor
 
           raise TimedOutException, e.message if status_code == 408
 
-          if follow_redirect_code?(current_method.to_sym, status_code)
+          if follow_redirect_code?(current_method, status_code)
             location = response_location(e.response)
             raise RedirectLocationMissing, "Redirect response missing Location header for #{current_url}" if location.to_s.strip.empty?
 
-            next_url = resolve_location(current_url, location)
-            next_origin = redirect_origin(next_url, loggable)
+            next_url, next_origin = redirect_target(current_url, location, loggable)
             log_response_and_reraise(loggable, status_code, e) if refuse_redirect_to?(next_origin, initial_origin)
 
             raise TooManyRedirects, "Too many redirects (max #{max_redirects}) while requesting #{url}" if redirects_followed >= max_redirects
