@@ -99,6 +99,9 @@ module ApiAdaptor
     # Pages are fetched on demand as you iterate. If you call a method like #count,
     # all pages will be fetched immediately. Results are memoized to avoid duplicate requests.
     #
+    # Stops when a page has no next link, or when its next link names a
+    # page already fetched in this iteration.
+    #
     # @return [Enumerator] Enumerator for all results across all pages
     # @raise [CrossOriginLink] If a next link points to another origin
     #
@@ -114,12 +117,28 @@ module ApiAdaptor
     #   all_items = response.with_subsequent_pages.to_a
     def with_subsequent_pages
       Enumerator.new do |yielder|
-        each { |i| yielder << i }
-        next_page.with_subsequent_pages.each { |i| yielder << i } if next_page?
+        page = self
+        seen = [request_url]
+        while page
+          page.each { |i| yielder << i }
+          page = page.unseen_next_page(seen)
+        end
       end
     end
 
-    private
+    protected
+
+    # The next page, or nil if there is none or its URL is in seen. Adds
+    # the URL to seen.
+    def unseen_next_page(seen)
+      return unless next_page?
+
+      url = page_url("next")
+      return if seen.include?(url)
+
+      seen << url
+      next_page
+    end
 
     # The absolute URL of a page link, resolved against this page's URL.
     # Paging stays on the origin the list started on; a link that leaves
@@ -133,6 +152,8 @@ module ApiAdaptor
     rescue URI::Error => e
       raise InvalidUrl, e
     end
+
+    private
 
     def link_header
       @link_header ||= LinkHeader.parse @http_response.headers[:link]
