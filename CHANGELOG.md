@@ -1,5 +1,19 @@
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-12
+
+### Upgrading from 1.x
+
+2.0.0 changes defaults to make requests safer. Check these before upgrading; each is described in full below.
+
+- HTTPS certificates are now verified. For a server with a private CA or self-signed certificate, pass `ssl_ca_file:`; use `verify_ssl: false` only for local testing.
+- Cross-origin redirects drop `Authorization`, `Proxy-Authorization` and `Cookie` headers in any case. Set `forward_auth_on_cross_origin_redirects: true` if a redirect must keep them.
+- Pagination raises `ApiAdaptor::CrossOriginLink` for a `Link` URL on another origin.
+- Responses over 10 MB raise `ApiAdaptor::ResponseTooLarge`. Set `max_response_size:` to fetch larger ones.
+- `ApiAdaptor::Base.new` raises `InvalidAPIURL`, and requests raise `ApiAdaptor::InvalidUrl`, for URLs that are not `http` or `https`.
+- Logs and exception messages redact credentials and shorten error bodies to 500 bytes.
+- `addressable` is no longer a dependency. Add it to your own Gemfile if your application uses it.
+
 ### Changed
 - `ApiAdaptor::Base.new` now raises `InvalidAPIURL` unless the endpoint is an `http` or `https` URL with a host. It previously accepted any string matching the RFC 3986 grammar, including `javascript:`, `file:` and `ftp:` URLs the client cannot use.
 - Logged URLs and exception messages now redact credentials: a `user:password@` part, and the values of query parameters whose names suggest a secret, such as `api_key`, `access_token`, `signature` or `password`. Set `redact_params:` to redact more names. Callers that parse `request_uri` from the logs will see `[REDACTED]` in place of those values.
@@ -30,9 +44,9 @@
 - `verify_ssl: false` option to turn certificate verification off for local testing. The client logs a warning the first time it makes a request with it.
 - `ApiAdaptor::SSLVerificationError`, raised and logged when a server's certificate cannot be verified. Previously the underlying `RestClient::SSLCertificateNotVerified` escaped.
 - `ApiAdaptor::CrossOriginLink`, raised when a pagination link leaves the list's origin.
-
 - `ApiAdaptor::Redaction`, which redacts credentials in URLs and shortens response bodies. The client uses it for everything it logs and every exception message it builds.
 - `max_response_size:` option and `ApiAdaptor::ResponseTooLarge`. The client refuses a `Content-Length` over the limit before reading, and stops reading a body as soon as it passes the limit.
+
 ## [1.0.4] - 2026-08-31
 
 ### Changed
