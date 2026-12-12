@@ -1,0 +1,55 @@
+# Methods debride reports as never called, because only callers of the
+# gem call them. One name per line; /regexp/ lines match by pattern.
+# A line starting with # never matches a method, so serves as a comment.
+#
+# Public API, documented with YARD:
+VERSION
+client
+default_options=
+endpoint
+logger=
+options=
+url_for_slug
+set_header
+clear_headers
+default_request_with_json_body_headers
+get_raw
+post_json
+put_json
+patch_json
+delete_json
+post_multipart
+put_multipart
+previous_page
+results
+with_subsequent_pages
+raw_response_body
+to_hash
+present?
+blank?
+expires_at
+expires_in
+public?
+private?
+no_cache?
+no_store?
+must_revalidate?
+proxy_revalidate?
+s_maxage
+r_maxage
+# HTTPErrorResponse's attr_accessors, readers and writers alike:
+code=
+http_body=
+error_details
+error_details=
+# Logger's interface, which NullLogger stands in for:
+unknown
+fatal
+fatal?
+error?
+warn?
+info
+info?
+debug?
+# Called by rest-client, which LimitedRequest overrides:
+net_http_do_request
