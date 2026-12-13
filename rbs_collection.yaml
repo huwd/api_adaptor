@@ -1,0 +1,25 @@
+# Signatures for this gem's dependencies, from ruby/gem_rbs_collection.
+# rbs_collection.lock.yaml pins the collection's commit; refresh it with
+# bundle exec rbs collection update.
+sources:
+  - type: git
+    name: ruby/gem_rbs_collection
+    remote: https://github.com/ruby/gem_rbs_collection.git
+    revision: main
+    repo_dir: gems
+
+path: .gem_rbs_collection
+
+gems:
+  # Development tools: their signatures are not needed to check lib/.
+  - name: mutant
+    ignore: true
+  - name: rubocop
+    ignore: true
+  - name: rubocop-yard
+    ignore: true
+  - name: steep
+    ignore: true
+  # Ships signatures that reference types it does not define.
+  - name: simplecov
+    ignore: true

@@ -25,7 +25,8 @@ Gem::Specification.new do |spec|
   # The `git ls-files -z` loads the files in the RubyGem that have been added into git.
   spec.files = Dir.chdir(__dir__) do
     `git ls-files -z`.split("\x0").reject do |f|
-      (File.expand_path(f) == __FILE__) || f.start_with?(*%w[bin/ test/ spec/ features/ .git .circleci appveyor])
+      (File.expand_path(f) == __FILE__) ||
+        f.start_with?(*%w[bin/ test/ spec/ features/ .git .circleci appveyor sig-shims/ Steepfile rbs_collection])
     end
   end
   spec.bindir = "exe"
@@ -49,6 +50,7 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency "rubocop-yard"
   spec.add_development_dependency "rubycritic", "~> 5.0"
   spec.add_development_dependency "simplecov", "~> 1.0"
+  spec.add_development_dependency "steep", "~> 2.1"
   spec.add_development_dependency "timecop", "~> 0.9"
   spec.add_development_dependency "webmock", "~> 3.18"
   spec.add_development_dependency "yard", "~> 0.9"

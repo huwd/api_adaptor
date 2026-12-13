@@ -1,0 +1,12 @@
+# The parts of the link_header gem that api_adaptor uses. link_header
+# ships no signatures, and ruby/gem_rbs_collection has none for it.
+# These are for type-checking api_adaptor only; they are not shipped with
+# the gem, so they cannot clash with signatures a user has for it.
+class LinkHeader
+  def self.parse: (String? link_header) -> LinkHeader
+  def find_link: (*[String, String] attr_pairs) -> LinkHeader::Link?
+
+  class Link
+    def href: () -> String
+  end
+end

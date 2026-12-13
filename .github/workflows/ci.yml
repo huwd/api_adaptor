@@ -51,6 +51,30 @@ jobs:
           gem install "$GEM_FILE" --no-document
           ruby -r api_adaptor -e 'puts ApiAdaptor::VERSION'
 
+  types:
+    name: Type check with Steep
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1.349.0
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+
+      # Signatures for dependencies, at the gem_rbs_collection commit that
+      # rbs_collection.lock.yaml pins; --frozen fails if it is out of date.
+      - name: Install dependency signatures
+        run: bundle exec rbs collection install --frozen
+
+      - name: Check lib/ against sig/ (Steep)
+        run: bundle exec steep check
+
   mutant:
     name: mutant
     # Mutation testing on the code a pull request changes. Every mutation

@@ -1,0 +1,26 @@
+# Parts of rest-client that api_adaptor uses and the signatures in
+# ruby/gem_rbs_collection (rest-client 2.1) leave out. For
+# type-checking api_adaptor only; not shipped with the gem.
+module RestClient
+  class Request
+    def args: () -> Hash[Symbol, untyped]
+    def url: () -> String
+  end
+
+  class ExceptionWithResponse
+    def response: () -> Response?
+  end
+
+  class SSLCertificateNotVerified < Exception
+  end
+
+  # The collection declares this with no superclass; rest-client makes it
+  # the exception for status 408.
+  class RequestTimeout < ExceptionWithResponse
+  end
+
+  module Exceptions
+    class Timeout < RequestTimeout
+    end
+  end
+end

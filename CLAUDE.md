@@ -59,6 +59,21 @@ and its own description, so a failure is repeatable: rerun with the
 seed it prints. Give any bug a property finds its own example-based
 regression spec as well.
 
+### Type signatures
+
+```bash
+bundle exec rbs collection install   # Once, and after Gemfile.lock changes
+bundle exec steep check              # Check lib/ against sig/, as CI does
+```
+
+`sig/` holds the RBS signatures for the public API and ships with the
+gem, so callers using Steep get them. Change a signature in the same
+commit as the method it describes. Signatures for dependencies come
+from ruby/gem_rbs_collection, at the commit `rbs_collection.lock.yaml`
+pins; `sig-shims/` fills gaps in them and is not shipped, so nothing
+in `sig/` may name a type only a shim defines. The Steepfile checks at
+the lenient level for now.
+
 ### Mutation testing
 
 ```bash
@@ -300,6 +315,7 @@ gh pr create
 - [ ] Linter passes (`bundle exec rubocop`)
 - [ ] Coverage gates pass (≥95% line, ≥90% branch; per file ≥90% line, ≥80% branch)
 - [ ] YARD documentation added for public APIs
+- [ ] RBS signatures in `sig/` match any changed public API (`bundle exec steep check`)
 - [ ] CHANGELOG.md updated (if applicable)
 - [ ] Conventional commit message used
 
