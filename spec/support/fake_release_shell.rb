@@ -8,6 +8,10 @@ require "json"
 class FakeReleaseShell
   attr_accessor :release, :signing_fails
   attr_reader :commands, :tags, :pushed
+  # Commits other than HEAD that are on main.
+  attr_writer :on_main
+  # Where publishing a release puts its tag, if not on its target.
+  attr_writer :publish_tags
 
   def initialize(head:, before_source: nil, tags: {}, release: nil, rubygems_published: nil)
     @head = head
@@ -16,6 +20,7 @@ class FakeReleaseShell
     @release = release
     @rubygems_published = rubygems_published
     @signing_fails = false
+    @on_main = []
     @commands = []
     @pushed = []
   end
@@ -29,7 +34,11 @@ class FakeReleaseShell
 
   def try(*command)
     @commands << command
-    command.first == "git" ? @before_source : @release&.to_json
+    case command.first(2)
+    when %w[git show] then @before_source
+    when %w[git merge-base] then on_main?(command[3]) ? "" : nil
+    else @release&.to_json
+    end
   end
 
   def rubygems_sha(_version)
@@ -37,6 +46,10 @@ class FakeReleaseShell
   end
 
   private
+
+  def on_main?(commit)
+    commit == @head || @on_main.include?(commit)
+  end
 
   # The method that answers a command, and how many of its words name it.
   def handler(command)
@@ -75,7 +88,7 @@ class FakeReleaseShell
   # gh release create TAG FILE --draft --target COMMIT ...
   def release_create(tag, path, *flags)
     target = flags[flags.index("--target") + 1]
-    @release = { "isDraft" => true, "target" => target, "asset" => File.read(path), "tag" => tag }
+    @release = { "isDraft" => true, "targetCommitish" => target, "asset" => File.read(path), "tag" => tag }
   end
 
   # gh release download TAG --pattern NAME --dir DIR --clobber
@@ -86,6 +99,6 @@ class FakeReleaseShell
 
   def release_edit(tag, *)
     @release["isDraft"] = false
-    @tags[tag] = @release.fetch("target")
+    @tags[tag] = @publish_tags || @release.fetch("targetCommitish")
   end
 end

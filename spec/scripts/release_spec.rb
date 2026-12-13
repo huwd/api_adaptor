@@ -33,6 +33,11 @@ RSpec.describe Release, :aggregate_failures do
     File.join(dir, "github_output")
   end
 
+  # A GitHub Release, as gh reports it, with the gem it carries.
+  def draft(target, asset = "gem")
+    { "isDraft" => true, "targetCommitish" => target, "asset" => asset }
+  end
+
   def runner(shell)
     Release::Runner.new(shell: shell, env: env, out: out)
   end
@@ -79,13 +84,26 @@ RSpec.describe Release, :aggregate_failures do
   end
 
   describe "check" do
-    it "releases nothing when the version did not change" do
-      shell = FakeReleaseShell.new(head:, before_source: %(VERSION = "2.1.0"))
+    it "releases nothing when the version did not change and is already tagged" do
+      shell = FakeReleaseShell.new(head:, before_source: %(VERSION = "2.1.0"), tags: { "v2.1.0" => "c" * 40 })
       runner(shell).check
 
       expect(File.read(github_output)).to eq("release=false\n")
       expect(out.string).to include("Version 2.1.0 unchanged")
-      expect(shell.commands).not_to include(a_collection_starting_with(%w[git ls-remote]))
+    end
+
+    it "releases nothing for an unchanged version with no changelog section, such as an unreleased 0.0.0" do
+      File.write("CHANGELOG.md", "## [Unreleased]\n")
+      runner(FakeReleaseShell.new(head:, before_source: %(VERSION = "2.1.0"))).check
+
+      expect(File.read(github_output)).to eq("release=false\n")
+    end
+
+    it "resumes an unchanged version that has a changelog section but no tag, as after a failed release" do
+      runner(FakeReleaseShell.new(head:, before_source: %(VERSION = "2.1.0"))).check
+
+      expect(File.read(github_output)).to eq("release=true\nversion=2.1.0\n")
+      expect(out.string).to include("Resuming the unfinished release of 2.1.0: v2.1.0 is not tagged yet")
     end
 
     it "releases a changed version, comparing with the commit before the push" do
@@ -110,7 +128,7 @@ RSpec.describe Release, :aggregate_failures do
 
     it "prints the outputs when there is no GITHUB_OUTPUT" do
       env.delete("GITHUB_OUTPUT")
-      runner(FakeReleaseShell.new(head:, before_source: %(VERSION = "2.1.0"))).check
+      runner(FakeReleaseShell.new(head:, before_source: %(VERSION = "2.1.0"), tags: { "v2.1.0" => head })).check
 
       expect(out.string).to end_with("release=false\n")
     end
@@ -150,7 +168,7 @@ RSpec.describe Release, :aggregate_failures do
     before { runner(shell).prepare }
 
     it "drafts the release on this commit, with the changelog section and the built gem" do
-      expect(shell.release).to include("isDraft" => true, "target" => head, "tag" => "v2.1.0")
+      expect(shell.release).to include("isDraft" => true, "targetCommitish" => head, "tag" => "v2.1.0")
       expect(File.read("pkg/release-notes.md")).to eq("### Fixed\n\n- A fix.\n")
       expect(File.read("pkg/api_adaptor-2.1.0.gem")).to eq("built pkg/api_adaptor-2.1.0.gem")
     end
@@ -174,7 +192,7 @@ RSpec.describe Release, :aggregate_failures do
 
   describe "prepare" do
     it "reuses a draft's gem rather than building another" do
-      shell = FakeReleaseShell.new(head:, release: { "isDraft" => true, "target" => head, "asset" => "first build" })
+      shell = FakeReleaseShell.new(head:, release: draft(head, "first build"))
       runner(shell).prepare
 
       expect(shell.commands).not_to include(a_collection_starting_with(%w[gem build]))
@@ -184,7 +202,7 @@ RSpec.describe Release, :aggregate_failures do
 
     it "fetches the gem of a release already published" do
       shell = FakeReleaseShell.new(head:, tags: { "v2.1.0" => head },
-                                   release: { "isDraft" => false, "target" => head, "asset" => "released" })
+                                   release: { "isDraft" => false, "targetCommitish" => head, "asset" => "released" })
       runner(shell).prepare
 
       expect(File.read("pkg/api_adaptor-2.1.0.gem")).to eq("released")
@@ -195,6 +213,29 @@ RSpec.describe Release, :aggregate_failures do
       shell = FakeReleaseShell.new(head:, tags: { "v2.1.0" => "c" * 40 })
 
       expect { runner(shell).prepare }.to raise_error(Release::Error, /already exists on c{40}/)
+    end
+
+    it "resumes a draft on an earlier commit on main, keeping that commit" do
+      shell = FakeReleaseShell.new(head:, release: draft("c" * 40, "first")).tap { |fake| fake.on_main = ["c" * 40] }
+      runner(shell).prepare
+
+      expect(File.read("pkg/api_adaptor-2.1.0.gem")).to eq("first")
+      expect(shell.commands).to include(["git", "merge-base", "--is-ancestor", "c" * 40, head])
+    end
+
+    it "refuses a draft whose commit is not on main" do
+      shell = FakeReleaseShell.new(head:, release: draft("c" * 40))
+
+      expect { runner(shell).prepare }
+        .to raise_error(Release::Error, "The v2.1.0 release targets #{"c" * 40}, which is not on main")
+    end
+
+    it "refuses when the tag is on a commit other than the draft's" do
+      shell = FakeReleaseShell.new(head:, tags: { "v2.1.0" => head },
+                                   release: draft("c" * 40)).tap { |fake| fake.on_main = ["c" * 40] }
+
+      expect { runner(shell).prepare }
+        .to raise_error(Release::Error, "v2.1.0 already exists on #{head}, not this commit #{"c" * 40}")
     end
   end
 
@@ -239,10 +280,18 @@ RSpec.describe Release, :aggregate_failures do
   end
 
   describe "finish" do
-    it "refuses when the published tag is not on this commit" do
-      shell = FakeReleaseShell.new(head:, release: { "isDraft" => true, "target" => "c" * 40, "asset" => "gem" })
+    it "tags the draft's commit, which is earlier than HEAD when resuming" do
+      shell = FakeReleaseShell.new(head:, release: draft("c" * 40))
+      runner(shell).finish
 
-      expect { runner(shell).finish }.to raise_error(Release::Error, "v2.1.0 points to #{"c" * 40}, not #{head}")
+      expect(shell.tags).to eq("v2.1.0" => "c" * 40)
+      expect(out.string).to include("Published v2.1.0 at #{"c" * 40}")
+    end
+
+    it "refuses when publishing puts the tag on another commit" do
+      shell = FakeReleaseShell.new(head:, release: draft(head)).tap { |fake| fake.publish_tags = "d" * 40 }
+
+      expect { runner(shell).finish }.to raise_error(Release::Error, "v2.1.0 points to #{"d" * 40}, not #{head}")
     end
   end
 end
