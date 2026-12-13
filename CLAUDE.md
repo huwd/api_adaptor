@@ -162,8 +162,8 @@ spec/
 
 ```
 .github/workflows/
-├── ci.yml                          # Main CI (RSpec tests)
-├── quality-checks.yml              # RuboCop linting
+├── ci.yml                          # Every blocking check
+├── bundler-audit.yml               # Weekly advisory check
 ├── release.yml                     # Automated gem release
 ├── pages.yml                       # Deploy fixtures to GitHub Pages
 ├── docs.yml                        # Deploy YARD docs to GitHub Pages
