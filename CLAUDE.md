@@ -111,10 +111,10 @@ open coverage/index.html    # View coverage report
 
 ### Release
 
-```bash
-bin/release --dry-run       # Preview the release tag and commit on origin/main
-bin/release                 # Push the tag to trigger the release workflow
-```
+Merging a version bump to `main` releases it, after CI passes and a
+maintainer approves the `release` environment. See "Release Process"
+below. To check a release's build without publishing, run the "Release
+dry run" workflow by hand.
 
 ## Project Structure
 
@@ -162,9 +162,9 @@ spec/
 
 ```
 .github/workflows/
-├── ci.yml                          # Every blocking check
+├── ci.yml                          # Every blocking check, then the release
 ├── bundler-audit.yml               # Weekly advisory check
-├── release.yml                     # Automated gem release
+├── release.yml                     # Release dry run, by hand
 ├── pages.yml                       # Deploy fixtures to GitHub Pages
 ├── docs.yml                        # Deploy YARD docs to GitHub Pages
 └── codeql.yml                      # Security scanning
@@ -334,17 +334,22 @@ Follow [Semantic Versioning](https://semver.org/):
 1. **Update version** - Edit `lib/api_adaptor/version.rb` and refresh `Gemfile.lock`
 2. **Update CHANGELOG** - Add entry with date in `CHANGELOG.md`
 3. **Run full test suite** - `bundle exec rake` (includes tests, lint, docs)
-4. Merge the release pull request and wait for CI on `main` to pass.
-5. Run `bin/release` to tag the tip of `origin/main` and trigger the release workflow.
-6. Verify the version on [RubyGems](https://rubygems.org/gems/api_adaptor).
+4. Merge the release pull request. CI runs every check on `main`.
+5. Approve the waiting Release job in the `release` environment.
+6. Verify the version on [RubyGems](https://rubygems.org/gems/api_adaptor) and its GitHub Release.
 
 ### Automated Release
 
-The `.github/workflows/release.yml` workflow handles:
+The `release-check` and `release` jobs in `.github/workflows/ci.yml` run
+`.github/scripts/release.rb` on a push to `main` that changes the version:
 
-- Building the gem
-- Running tests
-- Publishing to RubyGems using Trusted Publishing (OIDC)
+- Check the changelog section and that the tag is free
+- Draft a GitHub Release with the built gem and the changelog notes
+- Publish that gem to RubyGems using Trusted Publishing (OIDC)
+- Publish the GitHub Release, which tags the commit
+
+Every step can be rerun after a failure. RubyGems' trusted publisher names
+`ci.yml` and the `release` environment.
 
 ## Documentation Standards
 

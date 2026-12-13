@@ -34,23 +34,26 @@ bundle exec yard server  # Preview at http://localhost:8808
 
 ## Releasing
 
-Merge the release pull request with the new version in `ApiAdaptor::VERSION`,
-`Gemfile.lock` and the first version heading in `CHANGELOG.md`. Once CI passes
-on `main`, run this from your clone.
+A release is a pull request that changes `ApiAdaptor::VERSION`, refreshes
+`Gemfile.lock` and moves the `## [Unreleased]` entries in `CHANGELOG.md`
+under a new `## [X.Y.Z] - YYYY-MM-DD` heading. Merging it starts the release:
 
-```shell
-bin/release
-```
+1. CI runs every check on the merged commit on `main`. The release check
+   then confirms the version changed, that `CHANGELOG.md` has its section,
+   and that no `vX.Y.Z` tag exists on another commit.
+2. The release job waits for a maintainer to approve it in the `release`
+   environment.
+3. It builds the gem and attaches it to a draft GitHub Release, with the
+   version's changelog section as the notes.
+4. It pushes that gem to RubyGems with Trusted Publishing.
+5. It publishes the GitHub Release, which creates the `vX.Y.Z` tag on the
+   merged commit.
 
-The command fetches `origin/main`, reads the changelog at that commit, checks
-the gem version and pushes the matching tag. Use `bin/release --dry-run` to
-preview the tag and commit. Repeating the command for the same release commit
-leaves the existing tag in place.
-
-GitHub Actions tests the tagged commit and publishes the gem to RubyGems
-using Trusted Publishing. If the job fails during publishing, check whether
-RubyGems already lists the version before retrying.
-[Release workflow](https://github.com/huwd/api_adaptor/actions/workflows/release.yml) ·
+A merge that does not change the version publishes nothing. If the job
+fails, rerun it: it reuses the draft's gem, skips a push RubyGems already
+has, and refuses to continue if RubyGems has a different file for the
+version. The [Release dry run](https://github.com/huwd/api_adaptor/actions/workflows/release.yml)
+workflow builds and checks the gem from any branch without publishing.
 [Published versions](https://rubygems.org/gems/api_adaptor/versions)
 
 ## Usage

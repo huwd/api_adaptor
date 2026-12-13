@@ -1,15 +1,19 @@
 inherit_from: .rubocop_todo.yml
 
-# Combine Exclude lists from .rubocop_todo.yml with the ones here, rather
-# than letting these replace them.
+# Combine Exclude and Include lists with RuboCop's defaults and
+# .rubocop_todo.yml, rather than letting these replace them.
 inherit_mode:
   merge:
     - Exclude
+    - Include
 
 AllCops:
   TargetRubyVersion: 3.2
   NewCops: enable
   SuggestExtensions: false
+  # RuboCop skips hidden directories unless told otherwise.
+  Include:
+    - ".github/scripts/**/*.rb"
 
 plugins:
   - rubocop-performance
