@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-13
+
 ### Added
 
 - Each release has a GitHub Release, with its changelog section as the
