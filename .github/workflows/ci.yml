@@ -1,7 +1,8 @@
 # Every check that must pass before a release, and the release itself:
-# when a push to main changes lib/api_adaptor/version.rb and every
-# blocking job passes, release-check confirms the changelog and tag, and
-# release waits for approval in the release environment, then publishes.
+# when a push to main changes lib/api_adaptor/version.rb, or follows a
+# release that failed before tagging, and every blocking job passes,
+# release-check confirms the changelog and tag, and release waits for
+# approval in the release environment, then publishes.
 # See .github/scripts/release.rb.
 name: CI
 
@@ -332,6 +333,8 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          # Resuming a release checks that its draft's commit is on main.
+          fetch-depth: 0
 
       # Installs the Bundler version Gemfile.lock names, for the release
       # tools below. The gem's own bundle is not installed: building and

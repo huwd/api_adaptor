@@ -52,10 +52,13 @@ under a new `## [X.Y.Z] - YYYY-MM-DD` heading. Merging it starts the release:
 5. It publishes the GitHub Release, which creates the `vX.Y.Z` tag on the
    merged commit.
 
-A merge that does not change the version publishes nothing. If the job
-fails, rerun it: it reuses the draft's gem, skips a push RubyGems already
-has, and refuses to continue if RubyGems has a different file for the
-version. The [Release dry run](https://github.com/huwd/api_adaptor/actions/workflows/release.yml)
+A merge that does not change the version publishes nothing, unless the
+version's release failed before it was tagged. If the job fails, rerun it:
+it reuses the draft's gem, skips a push RubyGems already has, and refuses to
+continue if RubyGems has a different file for the version. A failure the job
+cannot get past, such as a bug in the release script, is fixed in a pull
+request as usual. Merging it resumes the release from the existing draft,
+which keeps its original commit and gets its tag there. The [Release dry run](https://github.com/huwd/api_adaptor/actions/workflows/release.yml)
 workflow builds and checks the gem from any branch without publishing.
 [Published versions](https://rubygems.org/gems/api_adaptor/versions)
 
