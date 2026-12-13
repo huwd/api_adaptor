@@ -291,6 +291,14 @@ SimpleCov tracks test coverage. View the report at `coverage/index.html` after r
 
 Current coverage: 92.3% line, 81.65% branch
 
+### Type signatures
+
+The gem ships [RBS](https://github.com/ruby/rbs) signatures for its public
+API in `sig/`, so Steep and RBS-aware editors can check code that uses it.
+With an RBS collection, `rbs collection install` picks them up from the
+installed gem. Signatures for rest-client come from
+[gem_rbs_collection](https://github.com/ruby/gem_rbs_collection).
+
 ### Documentation
 
 Generate YARD documentation:
@@ -307,6 +315,7 @@ bundle exec yard stats   # View documentation coverage
 - **Linting:** RuboCop with rubocop-yard for documentation
 - **Coverage:** SimpleCov. CI fails below 95% line or 90% branch coverage overall, or 90% line or 80% branch coverage in any one file.
 - **Documentation:** YARD for all public APIs
+- **Types:** RBS signatures in `sig/`, checked against `lib/` with Steep in CI
 
 ## Troubleshooting
 

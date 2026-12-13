@@ -1,0 +1,16 @@
+module ApiAdaptor
+  # A logger that discards everything.
+  class NullLogger
+    def unknown: (*untyped _args) -> nil
+    def fatal: (*untyped _args) -> nil
+    def fatal?: () -> false
+    def error: (*untyped _args) -> nil
+    def error?: () -> false
+    def warn: (*untyped _args) -> nil
+    def warn?: () -> false
+    def info: (*untyped _args) -> nil
+    def info?: () -> false
+    def debug: (*untyped _args) -> nil
+    def debug?: () -> false
+  end
+end

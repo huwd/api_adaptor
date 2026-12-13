@@ -3,6 +3,9 @@
 ### Added
 
 - Maintainers can run `bin/release` to tag the version in the changelog on `origin/main`. Use `--dry-run` to preview the tag and commit.
+- RBS type signatures for the public API ship in `sig/`, so code that
+  uses api_adaptor can be type-checked with Steep or an RBS-aware
+  editor.
 
 ### Fixed
 

@@ -1,4 +1,23 @@
+# Type signatures for api_adaptor's public API. Steep checks lib/ against
+# them in CI (see Steepfile).
 module ApiAdaptor
   VERSION: String
-  # See the writing guide of rbs: https://github.com/ruby/rbs#guides
+
+  class Error < StandardError
+  end
+
+  # Options accepted by JsonClient.new and Base.new; see JsonClient#initialize.
+  type options = Hash[Symbol, untyped]
+
+  # Request headers, by name. rest-client accepts Symbol names as well as
+  # String ones.
+  type headers = Hash[String | Symbol, untyped]
+
+  # A logger: anything that responds like Logger, such as NullLogger.
+  interface _Logger
+    def debug: (?untyped) -> untyped
+    def info: (?untyped) -> untyped
+    def warn: (?untyped) -> untyped
+    def error: (?untyped) -> untyped
+  end
 end

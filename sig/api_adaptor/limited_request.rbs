@@ -1,0 +1,11 @@
+module ApiAdaptor
+  # A rest-client request that stops reading a response body larger than
+  # its :max_response_size argument, raising ResponseTooLarge.
+  class LimitedRequest < RestClient::Request
+    private
+
+    def net_http_do_request: (untyped http, untyped req, untyped body) ?{ (Net::HTTPResponse) -> untyped } -> untyped
+    def read_limited_body: (Net::HTTPResponse response, Integer limit) -> String
+    def raise_too_large: (Integer limit, String detail) -> bot
+  end
+end

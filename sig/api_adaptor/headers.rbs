@@ -1,0 +1,12 @@
+module ApiAdaptor
+  # Headers set for the current thread, added to every request.
+  class Headers
+    def self.set_header: (String | Symbol header_name, String? value) -> String?
+    def self.headers: () -> Hash[String | Symbol, String]
+    def self.clear_headers: () -> Hash[String | Symbol, String?]
+
+    private
+
+    def self.header_data: () -> Hash[String | Symbol, String?]
+  end
+end

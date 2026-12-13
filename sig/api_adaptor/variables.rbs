@@ -1,0 +1,8 @@
+module ApiAdaptor
+  # Application details for the User-Agent header, from the environment.
+  module Variables
+    def self.app_name: () -> String
+    def self.app_version: () -> String
+    def self.app_contact: () -> String
+  end
+end

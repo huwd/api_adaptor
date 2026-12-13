@@ -1,0 +1,36 @@
+module ApiAdaptor
+  class ListResponse < Response
+    @api_client: Base
+    @list_url: String?
+    @next_page: ListResponse?
+    @previous_page: ListResponse?
+    # LinkHeader objects, from the link_header gem, which has no signatures
+    # to depend on here.
+    @link_header: untyped
+
+    def initialize: (RestClient::Response response, Base api_client, ?Hash[Symbol, untyped] options) -> void
+
+    # Delegated to results.
+    def each: () { (untyped) -> void } -> Array[untyped]
+            | () -> Enumerator[untyped, Array[untyped]]
+    def to_ary: () -> Array[untyped]
+
+    def results: () -> Array[untyped]
+    def next_page?: () -> bool
+    def next_page: () -> ListResponse?
+    def previous_page?: () -> bool
+    def previous_page: () -> ListResponse?
+    def with_subsequent_pages: () -> Enumerator[untyped, void]
+
+    # Protected: called by with_subsequent_pages on later pages.
+    def unseen_next_page: (Array[String] seen) -> ListResponse?
+    def page_url: (String rel) -> String
+
+    private
+
+    def link_header: () -> untyped
+    def page_link: (String rel) -> untyped
+    def request_url: () -> String
+    def origin: (URI::Generic uri) -> [String?, String?, Integer?]
+  end
+end

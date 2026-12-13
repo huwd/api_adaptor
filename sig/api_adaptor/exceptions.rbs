@@ -1,0 +1,101 @@
+module ApiAdaptor
+  class BaseError < StandardError
+  end
+
+  class TooManyRedirects < BaseError
+  end
+
+  class RedirectLocationMissing < BaseError
+  end
+
+  class EndpointNotFound < BaseError
+  end
+
+  class TimedOutException < BaseError
+  end
+
+  class InvalidUrl < BaseError
+  end
+
+  class SocketErrorException < BaseError
+  end
+
+  class SSLVerificationError < BaseError
+  end
+
+  class ResponseTooLarge < BaseError
+  end
+
+  class CrossOriginLink < BaseError
+  end
+
+  class HTTPErrorResponse < BaseError
+    attr_accessor code: Integer?
+    attr_accessor error_details: untyped
+    attr_accessor http_body: String?
+
+    def initialize: (Integer? code, ?String? message, ?untyped error_details, ?String? http_body) -> void
+  end
+
+  class HTTPClientError < HTTPErrorResponse
+  end
+
+  class HTTPIntermittentClientError < HTTPClientError
+  end
+
+  class HTTPNotFound < HTTPClientError
+  end
+
+  class HTTPGone < HTTPClientError
+  end
+
+  class HTTPPayloadTooLarge < HTTPClientError
+  end
+
+  class HTTPUnauthorized < HTTPClientError
+  end
+
+  class HTTPForbidden < HTTPClientError
+  end
+
+  class HTTPConflict < HTTPClientError
+  end
+
+  class HTTPUnprocessableEntity < HTTPClientError
+  end
+
+  class HTTPUnprocessableContent < HTTPClientError
+  end
+
+  class HTTPBadRequest < HTTPClientError
+  end
+
+  class HTTPTooManyRequests < HTTPIntermittentClientError
+  end
+
+  class HTTPServerError < HTTPErrorResponse
+  end
+
+  class HTTPIntermittentServerError < HTTPServerError
+  end
+
+  class HTTPInternalServerError < HTTPServerError
+  end
+
+  class HTTPBadGateway < HTTPIntermittentServerError
+  end
+
+  class HTTPUnavailable < HTTPIntermittentServerError
+  end
+
+  class HTTPGatewayTimeout < HTTPIntermittentServerError
+  end
+
+  module ExceptionHandling
+    def build_specific_http_error: (RestClient::Exception error, String? url, ?untyped details, ?max_body_size: Integer?) -> HTTPErrorResponse
+    def error_class_for_code: (Integer? code) -> singleton(HTTPErrorResponse)
+
+    ERROR_CLASSES_BY_CODE: Hash[Integer, singleton(HTTPErrorResponse)]
+    ERROR_CLASSES_BY_STATUS_CLASS: Hash[Integer, singleton(HTTPErrorResponse)]
+  end
+end
