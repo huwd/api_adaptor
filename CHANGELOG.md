@@ -1,5 +1,11 @@
 ## [Unreleased]
 
+### Fixed
+
+- Published gems carry a Sigstore attestation again, so RubyGems.org
+  shows the workflow run that built each one. 2.1.0 was published
+  without one.
+
 ## [2.1.0] - 2026-12-13
 
 ### Added

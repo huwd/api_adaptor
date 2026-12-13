@@ -1,0 +1,9 @@
+# frozen_string_literal: true
+
+# Tools the release job in ci.yml runs, kept out of the gem's own bundle.
+# The job installs this lockfile, frozen, before it gets RubyGems
+# credentials. Dependabot keeps it up to date.
+source "https://rubygems.org"
+
+# Signs each gem with a Sigstore attestation before it is pushed.
+gem "sigstore-cli", "0.3.0"

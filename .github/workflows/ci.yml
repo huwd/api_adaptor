@@ -333,22 +333,34 @@ jobs:
         with:
           persist-credentials: false
 
-      # No bundle: building and publishing need only Ruby and RubyGems.
+      # Installs the Bundler version Gemfile.lock names, for the release
+      # tools below. The gem's own bundle is not installed: building and
+      # publishing need only Ruby and RubyGems.
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1.349.0
         with:
           ruby-version: "4.0"
-          bundler: none
 
       - name: Draft the GitHub Release with the built gem
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/release.rb prepare
 
+      # Installed from its lockfile before the job holds any RubyGems
+      # credential, so nothing it fetches runs alongside one unpinned.
+      - name: Install the release tools (sigstore-cli)
+        env:
+          BUNDLE_GEMFILE: .github/release/Gemfile
+          BUNDLE_FROZEN: "true"
+        run: bundle install
+
       - name: Get RubyGems credentials (Trusted Publishing)
         uses: rubygems/configure-rubygems-credentials@v2.2.0
 
-      - name: Push the gem to RubyGems
+      # Signs with the job's GitHub OIDC token (id-token: write above).
+      - name: Sign the gem and push it to RubyGems
+        env:
+          BUNDLE_GEMFILE: .github/release/Gemfile
         run: .github/scripts/release.rb push
 
       - name: Publish the GitHub Release, which tags this commit

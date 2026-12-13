@@ -45,7 +45,10 @@ under a new `## [X.Y.Z] - YYYY-MM-DD` heading. Merging it starts the release:
    environment.
 3. It builds the gem and attaches it to a draft GitHub Release, with the
    version's changelog section as the notes.
-4. It pushes that gem to RubyGems with Trusted Publishing.
+4. It signs that gem with a [Sigstore](https://www.sigstore.dev/)
+   attestation and pushes both to RubyGems with Trusted Publishing.
+   RubyGems shows the attestation on the version's page, linking it to
+   the workflow run that built it. If signing fails, nothing is pushed.
 5. It publishes the GitHub Release, which creates the `vX.Y.Z` tag on the
    merged commit.
 

@@ -6,7 +6,7 @@ require "json"
 # Stands in for git, gh, gem and RubyGems in the release script's specs,
 # keeping just enough state to follow a release from check to finish.
 class FakeReleaseShell
-  attr_accessor :release
+  attr_accessor :release, :signing_fails
   attr_reader :commands, :tags, :pushed
 
   def initialize(head:, before_source: nil, tags: {}, release: nil, rubygems_published: nil)
@@ -15,6 +15,7 @@ class FakeReleaseShell
     @tags = tags
     @release = release
     @rubygems_published = rubygems_published
+    @signing_fails = false
     @commands = []
     @pushed = []
   end
@@ -42,7 +43,8 @@ class FakeReleaseShell
     return [:"release_#{command[2]}", 3] if command.first(2) == %w[gh release]
 
     [{ %w[git rev-parse] => :rev_parse, %w[git ls-remote] => :ls_remote,
-       %w[gem build] => :gem_build, %w[gem push] => :gem_push }.fetch(command.first(2)), 2]
+       %w[gem build] => :gem_build, %w[gem push] => :gem_push,
+       %w[bundle exec] => :bundle_exec }.fetch(command.first(2)), 2]
   end
 
   def rev_parse(*)
@@ -58,8 +60,16 @@ class FakeReleaseShell
     File.write(path, "built #{path}")
   end
 
-  def gem_push(path)
-    @pushed << File.read(path)
+  # bundle exec sigstore-cli sign FILE --bundle BUNDLE
+  def bundle_exec(_tool, _sign, path, _flag, bundle)
+    raise Release::Error, "bundle exec sigstore-cli failed" if @signing_fails
+
+    File.write(bundle, "signature of #{File.read(path)}")
+  end
+
+  # gem push FILE --attestation BUNDLE: records the gem and its attestation.
+  def gem_push(path, _flag, attestation)
+    @pushed << [File.read(path), File.read(attestation)]
   end
 
   # gh release create TAG FILE --draft --target COMMIT ...

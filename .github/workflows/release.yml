@@ -10,6 +10,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - .github/scripts/release.rb
+      - .github/release/**
       - api_adaptor.gemspec
   workflow_dispatch:
 
@@ -27,11 +28,23 @@ jobs:
         with:
           persist-credentials: false
 
+      # As in the release job: the Bundler version Gemfile.lock names, for
+      # the release tools.
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1.349.0
         with:
           ruby-version: "4.0"
-          bundler: none
+
+      # Installs and loads the signer the release job uses, without
+      # signing: a signature would go into Sigstore's public log.
+      - name: Install and load the release tools (sigstore-cli)
+        env:
+          BUNDLE_GEMFILE: .github/release/Gemfile
+          BUNDLE_FROZEN: "true"
+        run: |
+          set -euo pipefail
+          bundle install
+          bundle exec sigstore-cli help sign
 
       - name: Build, install and load the gem
         run: |

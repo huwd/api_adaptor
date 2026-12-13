@@ -11,9 +11,11 @@
 #   prepare  Create a draft GitHub Release on this commit, with the
 #            changelog section as notes and the built gem attached, and
 #            download that gem to pkg/. Needs GH_TOKEN.
-#   push     Push pkg/'s gem to RubyGems, unless that version is already
-#            there; then it must be the same file. Needs RubyGems
-#            credentials.
+#   push     Sign pkg/'s gem with Sigstore and push it to RubyGems with
+#            that attestation, unless the version is already there; then
+#            it must be the same file. Needs RubyGems credentials, the
+#            job's GitHub OIDC token for signing, and BUNDLE_GEMFILE set
+#            to .github/release/Gemfile, which pins sigstore-cli.
 #   finish   Publish the draft, which creates the tag on this commit.
 #            Needs GH_TOKEN.
 #
@@ -115,9 +117,10 @@ module Release
     def push
       published = @shell.rubygems_sha(version)
       if published.nil?
-        @shell.run("gem", "push", gem_path)
-        @out.puts "Pushed #{File.basename(gem_path)} to RubyGems"
+        sign_and_push
       elsif published == Digest::SHA256.file(gem_path).hexdigest
+        # RubyGems takes attestations only with the push, so a version
+        # already there keeps whatever it was pushed with.
         @out.puts "RubyGems already has this #{File.basename(gem_path)}"
       else
         raise Error, "RubyGems has a different #{GEM} #{version} (#{published}); not overwriting"
@@ -139,12 +142,18 @@ module Release
         raise Error, "No VERSION in #{VERSION_FILE}"
     end
 
-    def tag
-      "v#{version}"
-    end
+    def tag = "v#{version}"
 
-    def gem_path
-      "pkg/#{GEM}-#{version}.gem"
+    def gem_path = "pkg/#{GEM}-#{version}.gem"
+
+    def attestation_path = "#{gem_path}.sigstore.json"
+
+    # Signing fails the step rather than pushing unsigned; a rerun signs
+    # again.
+    def sign_and_push
+      @shell.run("bundle", "exec", "sigstore-cli", "sign", gem_path, "--bundle", attestation_path)
+      @shell.run("gem", "push", gem_path, "--attestation", attestation_path)
+      @out.puts "Pushed #{File.basename(gem_path)} to RubyGems with a Sigstore attestation"
     end
 
     def commit
