@@ -11,6 +11,15 @@ RSpec.describe Release::Shell, :aggregate_failures do
     expect { shell.run("false") }.to raise_error(Release::Error, "false failed")
   end
 
+  it "returns only standard output, leaving warnings out" do
+    expect(shell.run("sh", "-c", "echo out; echo warning >&2")).to eq("out\n")
+  end
+
+  it "includes what a failed command printed, such as RubyGems' reason for refusing a push" do
+    expect { shell.run("sh", "-c", "echo Pushing gem; echo Refused >&2; exit 1") }
+      .to raise_error(Release::Error, "sh -c echo Pushing gem; echo Refused >&2; exit 1 failed:\nPushing gem\nRefused")
+  end
+
   it "tries a command, giving nil when it fails" do
     expect(shell.try("echo", "hello")).to eq("hello\n")
     expect(shell.try("false")).to be_nil
