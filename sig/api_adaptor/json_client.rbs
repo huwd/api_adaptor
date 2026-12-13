@@ -1,0 +1,64 @@
+module ApiAdaptor
+  class JsonClient
+    include ExceptionHandling
+
+    @warned_verification_disabled: bool?
+
+    attr_accessor logger: _Logger
+    attr_accessor options: options
+
+    DEFAULT_TIMEOUT_IN_SECONDS: Integer
+    DEFAULT_MAX_REDIRECTS: Integer
+    DEFAULT_MAX_RESPONSE_SIZE: Integer
+    CREDENTIAL_HEADERS: Array[String]
+
+    def initialize: (?options options) -> void
+
+    def self.default_request_headers: () -> Hash[String, String]
+    def self.default_request_with_json_body_headers: () -> Hash[String, String]
+    def self.json_body_headers: () -> Hash[String, String]
+
+    def get_raw!: (String url) -> RestClient::Response
+    def get_raw: (String url) -> RestClient::Response
+    def get_json: (String url, ?headers additional_headers) -> Response
+                | [T] (String url, ?headers additional_headers) { (RestClient::Response) -> T } -> T
+    def post_json: (String url, ?untyped params, ?headers additional_headers) -> Response
+    def put_json: (String url, untyped params, ?headers additional_headers) -> Response
+    def patch_json: (String url, untyped params, ?headers additional_headers) -> Response
+    def delete_json: (String url, ?untyped params, ?headers additional_headers) -> Response
+    def post_multipart: (String url, Hash[Symbol | String, untyped] params) -> Response
+    def put_multipart: (String url, Hash[Symbol | String, untyped] params) -> Response
+
+    private
+
+    type method_params = Hash[Symbol, untyped]
+    type origin = [String?, String?, Integer?]
+
+    GET_REDIRECT_CODES: Array[Integer]
+    METHOD_PRESERVING_REDIRECT_CODES: Array[Integer]
+
+    def do_raw_request: (Symbol method, String url, ?untyped params) -> RestClient::Response
+    def do_json_request: (Symbol method, String url, untyped params, headers additional_headers) -> Response
+                       | [T] (Symbol method, String url, untyped params, headers additional_headers) { (RestClient::Response) -> T } -> T
+    def with_auth_options: (method_params method_params) -> method_params
+    def with_timeout: (method_params method_params) -> method_params
+    def with_headers: (method_params method_params, headers default_headers, headers additional_headers) -> method_params
+    def without_credential_headers: (headers headers) -> headers
+    def with_ssl_options: (method_params method_params) -> method_params
+    def warn_verification_disabled: () -> void
+    def max_logged_body_size: () -> Integer?
+    def redact: (String text) -> String
+    def max_redirects: () -> Integer
+    def follow_non_get_redirects?: () -> bool
+    def allow_cross_origin_redirects?: () -> bool
+    def forward_auth_on_cross_origin_redirects?: () -> bool
+    def follow_redirect_code?: (Symbol method, Integer? code) -> bool
+    def response_location: (RestClient::Response? response) -> String?
+    def origin_for: (String url) -> origin
+    def redirect_target: (String current_url, String location, Hash[Symbol, untyped] loggable) -> [String, origin]
+    def refuse_redirect_to?: (origin origin, origin? initial_origin) -> bool
+    def do_request: (Symbol method, String url, untyped params, ?headers additional_headers) -> RestClient::Response
+    def log_error_and_raise: (Hash[Symbol, untyped] loggable, String status, Exception error, singleton(BaseError) error_class, ?String message) -> bot
+    def log_response_and_reraise: (Hash[Symbol, untyped] loggable, untyped status, RestClient::Exception error) -> bot
+  end
+end

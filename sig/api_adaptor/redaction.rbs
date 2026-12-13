@@ -1,0 +1,14 @@
+module ApiAdaptor
+  module Redaction
+    REDACTED: String
+    SENSITIVE_PARAM_PARTS: Array[String]
+    SENSITIVE_PARAM_NAMES: Array[String]
+    DEFAULT_MAX_BODY_SIZE: Integer
+
+    def self.redact: (nil text, ?Array[String | Symbol] extra_params) -> nil
+                   | (String text, ?Array[String | Symbol] extra_params) -> String
+                   | (String? text, ?Array[String | Symbol] extra_params) -> String?
+    def self.truncate_body: (String? body, Integer? max_size) -> String?
+    def self.sensitive_param?: (String name, Array[String] extra) -> bool
+  end
+end

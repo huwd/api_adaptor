@@ -1,0 +1,46 @@
+module ApiAdaptor
+  class Base
+    class InvalidAPIURL < StandardError
+    end
+
+    extend Forwardable
+
+    self.@logger: _Logger?
+    self.@default_options: options?
+    @client: JsonClient?
+    @options: options
+    @endpoint: String?
+
+    attr_writer self.logger: _Logger?
+    attr_accessor self.default_options: options?
+    def self.logger: () -> _Logger
+
+    attr_reader options: options
+
+    def initialize: (?String? endpoint_url, ?options options) -> void
+    def client: () -> JsonClient
+    def create_client: () -> JsonClient
+    def url_for_slug: (String slug, ?Hash[Symbol | String, untyped] options) -> String
+    def get_list: (String url) -> ListResponse
+
+    # Delegated to client.
+    def get_json: (String url, ?headers additional_headers) -> Response
+                | [T] (String url, ?headers additional_headers) { (RestClient::Response) -> T } -> T
+    def post_json: (String url, ?untyped params, ?headers additional_headers) -> Response
+    def put_json: (String url, untyped params, ?headers additional_headers) -> Response
+    def patch_json: (String url, untyped params, ?headers additional_headers) -> Response
+    def delete_json: (String url, ?untyped params, ?headers additional_headers) -> Response
+    def get_raw: (String url) -> RestClient::Response
+    def get_raw!: (String url) -> RestClient::Response
+    def post_multipart: (String url, Hash[Symbol | String, untyped] params) -> Response
+    def put_multipart: (String url, Hash[Symbol | String, untyped] params) -> Response
+
+    private
+
+    # Subclasses define the API's base URL, which url_for_slug builds on.
+    def base_url: () -> String
+    def http_url?: (String url) -> bool
+    attr_accessor endpoint: String?
+    def query_string: (Hash[Symbol | String, untyped] params) -> String
+  end
+end

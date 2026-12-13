@@ -1,0 +1,6 @@
+# Standard libraries these signatures use, loaded with them for anyone
+# type-checking code that uses api_adaptor.
+dependencies:
+  - name: forwardable
+  - name: net-http
+  - name: uri

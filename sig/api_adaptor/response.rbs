@@ -1,0 +1,59 @@
+module ApiAdaptor
+  # A parsed JSON response. It reads like the parsed body: response["key"].
+  class Response
+    extend Forwardable
+    include Enumerable[untyped]
+
+    @http_response: RestClient::Response
+    @web_urls_relative_to: URI::Generic?
+    @cache_control: CacheControl?
+    @parsed_content: untyped
+
+    class CacheControl < Hash[String, String | true]
+      PATTERN: Regexp
+
+      def initialize: (?String? value) -> void
+      def public?: () -> (String | true | nil)
+      def private?: () -> (String | true | nil)
+      def no_cache?: () -> (String | true | nil)
+      def no_store?: () -> (String | true | nil)
+      def must_revalidate?: () -> (String | true | nil)
+      def proxy_revalidate?: () -> (String | true | nil)
+      def max_age: () -> Integer?
+      def reverse_max_age: () -> Integer?
+      alias r_maxage reverse_max_age
+      def shared_max_age: () -> Integer?
+      alias s_maxage shared_max_age
+      def to_s: () -> String
+
+      private
+
+      def seconds: (String name) -> Integer?
+      def parse: (String? header) -> void
+    end
+
+    def initialize: (RestClient::Response http_response, ?Hash[Symbol, untyped] options) -> void
+
+    # Delegated to the parsed body.
+    def []: (untyped key) -> untyped
+    def <=>: (untyped other) -> Integer?
+    def each: () { (untyped) -> void } -> untyped
+    def dig: (untyped key, *untyped keys) -> untyped
+
+    def raw_response_body: () -> String
+    def code: () -> Integer
+    def headers: () -> Hash[Symbol, String]
+    def expires_at: () -> Time?
+    def expires_in: () -> Integer?
+    def cache_control: () -> CacheControl
+    def to_hash: () -> untyped
+    def parsed_content: () -> untyped
+    def present?: () -> true
+    def blank?: () -> false
+
+    private
+
+    def header_time: (Symbol name) -> Time?
+    def transform_parsed: (untyped value) -> untyped
+  end
+end
