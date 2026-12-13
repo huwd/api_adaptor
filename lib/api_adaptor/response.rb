@@ -82,7 +82,7 @@ module ApiAdaptor
       #
       # @return [Integer, nil] Maximum age in seconds, or nil if not present
       def max_age
-        self["max-age"]&.to_i
+        seconds("max-age")
       end
 
       # Returns the r-maxage directive value
@@ -92,7 +92,7 @@ module ApiAdaptor
       #
       # @return [Integer, nil] Reverse maximum age in seconds, or nil if not present
       def reverse_max_age
-        self["r-maxage"]&.to_i
+        seconds("r-maxage")
       end
       alias r_maxage reverse_max_age
 
@@ -103,7 +103,7 @@ module ApiAdaptor
       #
       # @return [Integer, nil] Shared maximum age in seconds, or nil if not present
       def shared_max_age
-        self["s-maxage"]&.to_i
+        seconds("s-maxage")
       end
       alias s_maxage shared_max_age
 
@@ -123,6 +123,16 @@ module ApiAdaptor
       end
 
       private
+
+      # A directive's value as whole seconds, or nil when it is absent. A
+      # directive with no value, like one whose value is not a number, is
+      # malformed and reads as 0, so the response counts as already expired.
+      def seconds(name)
+        case (value = self[name])
+        when true then 0
+        else value&.to_i
+        end
+      end
 
       def parse(header)
         return if header.nil?

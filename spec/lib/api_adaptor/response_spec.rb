@@ -118,6 +118,10 @@ RSpec.describe ApiAdaptor::Response do
         ApiAdaptor::Response.new(double(body: "{}", code: 200, headers: headers.merge(date: date.httpdate))).expires_in
       end
 
+      it "counts a max-age with no value as already expired" do
+        expect(expires_in(cache_control: "max-age")).to be(-60)
+      end
+
       it "counts whole seconds elapsed for max-age" do
         expect(expires_in(cache_control: "max-age=900")).to be(840)
       end
@@ -350,6 +354,16 @@ RSpec.describe ApiAdaptor::Response do
       let(:header) { "max-age=abc, s-maxage=abc, r-maxage=abc" }
 
       it "reads it as 0, so the response counts as already expired", :aggregate_failures do
+        expect(cache_control.max_age).to eq(0)
+        expect(cache_control.shared_max_age).to eq(0)
+        expect(cache_control.reverse_max_age).to eq(0)
+      end
+    end
+
+    context "with ages that have no value" do
+      let(:header) { "public, max-age, s-maxage, r-maxage" }
+
+      it "reads them as 0, like a value that is not a number", :aggregate_failures do
         expect(cache_control.max_age).to eq(0)
         expect(cache_control.shared_max_age).to eq(0)
         expect(cache_control.reverse_max_age).to eq(0)

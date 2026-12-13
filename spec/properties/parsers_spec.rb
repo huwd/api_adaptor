@@ -47,6 +47,22 @@ RSpec.describe "Property: header and query parsers", :property do
         expect(ApiAdaptor::Response::CacheControl.new(header).keys).to all(match(/\A[-a-z]+\z/))
       end
     end
+
+    it "reads every age as a whole number of seconds or nil, whatever the header says" do
+      name = directive_name
+      ages = %w[max-age s-maxage r-maxage]
+      property = property_of do
+        directives = array(range(0, 4)) { [choose(*ages, call(name)), choose(nil, "", "=", "=5", "=abc", "=-1")] }
+        directives.map(&:join).join(choose(", ", ",", " "))
+      end
+
+      property.check do |header|
+        cache_control = ApiAdaptor::Response::CacheControl.new(header)
+        ages_read = [cache_control.max_age, cache_control.shared_max_age, cache_control.reverse_max_age]
+
+        expect(ages_read).to all(be_nil.or(be_an(Integer)))
+      end
+    end
   end
 
   describe "Base#url_for_slug query strings" do
