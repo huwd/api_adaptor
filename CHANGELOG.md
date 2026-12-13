@@ -4,6 +4,14 @@
 
 - Maintainers can run `bin/release` to tag the version in the changelog on `origin/main`. Use `--dry-run` to preview the tag and commit.
 
+### Fixed
+
+- A `Cache-Control` age with no value, such as `max-age` without
+  `=seconds`, reads as 0, like a value that is not a number, so the
+  response counts as already expired. Before, `max_age`,
+  `shared_max_age` and `reverse_max_age` raised `NoMethodError`, and so
+  did `Response#expires_at` and `#expires_in`.
+
 ## [2.0.0] - 2026-12-12
 
 ### Upgrading from 1.x
