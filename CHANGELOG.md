@@ -8,6 +8,12 @@
   uses api_adaptor can be type-checked with Steep or an RBS-aware
   editor.
 
+### Removed
+
+- Support for Ruby 3.2, which reached end of life on 31 March 2026.
+  api_adaptor now needs Ruby 3.3 or later. Bundler keeps projects on
+  Ruby 3.2 at api_adaptor 2.0.0.
+
 ### Fixed
 
 - A `Cache-Control` age with no value, such as `max-age` without
