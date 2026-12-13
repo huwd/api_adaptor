@@ -37,7 +37,15 @@ jobs:
         uses: ruby/setup-ruby@v1.349.0
         with:
           ruby-version: ruby
-          bundler-cache: true
+          # No cache: this job publishes, so it installs from the lockfile
+          # rather than restoring files another run wrote.
+          bundler-cache: false
+
+      - name: Install gems
+        env:
+          # Fail rather than resolve anything the lockfile does not pin.
+          BUNDLE_FROZEN: "true"
+        run: bundle install
 
       - name: Validate tag format
         if: github.event_name == 'push'
@@ -57,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(ruby -r ./lib/api_adaptor/version -e 'puts ApiAdaptor::VERSION')"
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
             TAG="${GITHUB_REF_NAME}"
           else
             # For workflow_dispatch, use the version from the code
@@ -68,15 +76,22 @@ jobs:
 
       - name: "Preflight: tag must match ApiAdaptor::VERSION"
         shell: bash
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           set -euo pipefail
-          test "v${{ steps.meta.outputs.version }}" = "${{ steps.meta.outputs.tag }}"
+          test "v${VERSION}" = "${TAG}"
 
       - name: "Preflight: CHANGELOG must mention this version"
         shell: bash
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
-          grep -Eq "(^##\\s*\\[?${{ steps.meta.outputs.version }}\\]?)|(^##\\s*${{ steps.meta.outputs.version }})" CHANGELOG.md
+          # The version as a literal string, in a "## [x.y.z]" or "## x.y.z"
+          # heading, followed by a space, a dash or the end of the line.
+          grep -Eq "^##[[:space:]]*\\[?${VERSION//./\\.}\\]?([[:space:]-]|$)" CHANGELOG.md
 
       - name: Run test suite
         shell: bash
@@ -92,7 +107,7 @@ jobs:
       - name: Install built gem and require it
         run: |
           set -euo pipefail
-          GEM_FILE="$(ls -1 pkg/*.gem | head -n 1)"
+          GEM_FILE="$(find pkg -name "*.gem" | head -n 1)"
           gem install "$GEM_FILE" --no-document
           ruby -r api_adaptor -e 'puts ApiAdaptor::VERSION'
 
