@@ -18,7 +18,7 @@ Security fixes go into the latest minor release only. If you use an older versio
 
 | Version | Security fixes |
 | ------- | -------------- |
-| Latest minor release (1.0.x) | Yes |
+| Latest minor release | Yes |
 | Earlier releases | No |
 
 ## What happens after you report
@@ -31,7 +31,7 @@ Security fixes go into the latest minor release only. If you use an older versio
 
 Each security fix is released:
 
-- as a patch release on [RubyGems](https://rubygems.org/gems/api_adaptor)
+- as a patch release on [RubyGems](https://rubygems.org/gems/api_adaptor), with a matching [GitHub Release](https://github.com/huwd/api_adaptor/releases)
 - with an entry under **Security** in the [changelog](CHANGELOG.md)
 - with a published [GitHub security advisory](https://github.com/huwd/api_adaptor/security/advisories)
 

@@ -1,5 +1,8 @@
-# Every check that must pass before a release, in one workflow, so a
-# release job can depend on them all.
+# Every check that must pass before a release, and the release itself:
+# when a push to main changes lib/api_adaptor/version.rb and every
+# blocking job passes, release-check confirms the changelog and tag, and
+# release waits for approval in the release environment, then publishes.
+# See .github/scripts/release.rb.
 name: CI
 
 on:
@@ -275,3 +278,84 @@ jobs:
             echo
             echo "Public API that only the gem's users call belongs in .debride-allowlist."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  release-check:
+    name: Release check
+    # Read-only: decides whether this push changed the version and, if so,
+    # checks the changelog and tag before the release asks for approval.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, lint, unit-test, types, bundler-audit, lockfile, pins]
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+      version: ${{ steps.check.outputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # The version before this push is read from github.event.before.
+          fetch-depth: 0
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1.349.0
+        with:
+          ruby-version: "4.0"
+          bundler: none
+
+      - name: Check for a version bump
+        id: check
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: .github/scripts/release.rb check
+
+  release:
+    name: Release
+    needs: release-check
+    if: needs.release-check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    # Waits for a reviewer's approval. RubyGems' trusted publisher for this
+    # gem names ci.yml and this environment, so no other job can publish.
+    environment:
+      name: release
+      url: https://rubygems.org/gems/api_adaptor/versions/${{ needs.release-check.outputs.version }}
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # No bundle: building and publishing need only Ruby and RubyGems.
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1.349.0
+        with:
+          ruby-version: "4.0"
+          bundler: none
+
+      - name: Draft the GitHub Release with the built gem
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/release.rb prepare
+
+      - name: Get RubyGems credentials (Trusted Publishing)
+        uses: rubygems/configure-rubygems-credentials@v2.2.0
+
+      - name: Push the gem to RubyGems
+        run: .github/scripts/release.rb push
+
+      - name: Publish the GitHub Release, which tags this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # This step needs no RubyGems access.
+          GEM_HOST_API_KEY: ""
+          RUBYGEMS_API_KEY: ""
+          BUNDLE_GEM__PUSH_KEY: ""
+        run: .github/scripts/release.rb finish

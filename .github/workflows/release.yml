@@ -1,116 +1,44 @@
-name: Release RubyGem
+# A dry run of a release, run by hand: builds the gem from the chosen
+# branch, installs and loads it, and shows the release notes its version
+# would get. It never publishes. Releases themselves run from ci.yml when
+# a version bump reaches main.
+name: Release dry run
 
 on:
-  push:
-    tags:
-      - "v*.*.*"
   workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "Run all checks/build steps but do not publish"
-        required: true
-        default: "true"
-        type: choice
-        options: ["true", "false"]
 
 permissions:
   contents: read
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
-
 jobs:
-  release:
+  dry-run:
+    name: Build and check the gem
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-          show-progress: false
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1.349.0
         with:
-          ruby-version: ruby
-          # No cache: this job publishes, so it installs from the lockfile
-          # rather than restoring files another run wrote.
-          bundler-cache: false
+          ruby-version: "4.0"
+          bundler: none
 
-      - name: Install gems
-        env:
-          # Fail rather than resolve anything the lockfile does not pin.
-          BUNDLE_FROZEN: "true"
-        run: bundle install
-
-      - name: Validate tag format
-        if: github.event_name == 'push'
-        shell: bash
+      - name: Build, install and load the gem
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          if ! echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z]+)*$'; then
-            echo "Error: Tag '$TAG' does not match expected format (e.g., v1.0.0, v1.0.0-beta.1)"
-            exit 1
-          fi
-          echo "Tag format is valid: $TAG"
-
-      - name: Determine version + tag
-        id: meta
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION="$(ruby -r ./lib/api_adaptor/version -e 'puts ApiAdaptor::VERSION')"
-          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            # For workflow_dispatch, use the version from the code
-            TAG="v${VERSION}"
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: "Preflight: tag must match ApiAdaptor::VERSION"
-        shell: bash
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-          TAG: ${{ steps.meta.outputs.tag }}
-        run: |
-          set -euo pipefail
-          test "v${VERSION}" = "${TAG}"
-
-      - name: "Preflight: CHANGELOG must mention this version"
-        shell: bash
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          set -euo pipefail
-          # The version as a literal string, in a "## [x.y.z]" or "## x.y.z"
-          # heading, followed by a space, a dash or the end of the line.
-          grep -Eq "^##[[:space:]]*\\[?${VERSION//./\\.}\\]?([[:space:]-]|$)" CHANGELOG.md
-
-      - name: Run test suite
-        shell: bash
-        run: bundle exec rspec
-
-      - name: Run RuboCop
-        shell: bash
-        run: bundle exec rubocop
-
-      - name: Build gem
-        run: bundle exec rake build
-
-      - name: Install built gem and require it
-        run: |
-          set -euo pipefail
-          GEM_FILE="$(find pkg -name "*.gem" | head -n 1)"
-          gem install "$GEM_FILE" --no-document
+          gem build api_adaptor.gemspec --output pkg/api_adaptor.gem
+          gem install pkg/api_adaptor.gem --no-document
           ruby -r api_adaptor -e 'puts ApiAdaptor::VERSION'
 
-      - name: Publish to RubyGems (Trusted Publishing / OIDC)
-        if: ${{ github.event_name == 'push' || inputs.dry_run == 'false' }}
-        uses: rubygems/release-gem@v1.5.0
+      - name: Show the release notes
+        run: |
+          ruby -r ./.github/scripts/release -e '
+            version = Release.parse_version(File.read(Release::VERSION_FILE))
+            notes = Release.notes_for(File.read(Release::CHANGELOG), version)
+            abort "::error::CHANGELOG.md has no ## [#{version}] section" unless notes
+            puts "### Release notes for v#{version}", "", notes
+          ' >> "$GITHUB_STEP_SUMMARY"
