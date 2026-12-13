@@ -107,6 +107,11 @@ module ApiAdaptor
       end
       alias s_maxage shared_max_age
 
+      # Formats the directives as a Cache-Control header value: flags
+      # first, then directives with values, each group sorted. Directives
+      # set to false or nil are left out.
+      #
+      # @return [String] The header value, such as "public, max-age=900"
       def to_s
         directives = []
         values = []
