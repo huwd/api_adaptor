@@ -155,10 +155,13 @@ RSpec.describe Release, :aggregate_failures do
       expect(File.read("pkg/api_adaptor-2.1.0.gem")).to eq("built pkg/api_adaptor-2.1.0.gem")
     end
 
-    it "pushes the gem attached to the draft" do
+    it "signs the gem attached to the draft, then pushes it with that attestation" do
       runner(shell).push
 
-      expect(shell.pushed).to eq(["built pkg/api_adaptor-2.1.0.gem"])
+      gem = "built pkg/api_adaptor-2.1.0.gem"
+      expect(shell.pushed).to eq([[gem, "signature of #{gem}"]])
+      expect(shell.commands.map(&:first).last(2)).to eq(%w[bundle gem])
+      expect(out.string).to include("Pushed api_adaptor-2.1.0.gem to RubyGems with a Sigstore attestation")
     end
 
     it "publishes the draft, which tags this commit" do
@@ -201,11 +204,29 @@ RSpec.describe Release, :aggregate_failures do
       File.write("pkg/api_adaptor-2.1.0.gem", "the gem")
     end
 
+    it "signs with the pinned sigstore-cli and pushes with the bundle it writes" do
+      shell = FakeReleaseShell.new(head:)
+      runner(shell).push
+
+      gem = "pkg/api_adaptor-2.1.0.gem"
+      expect(shell.commands).to include(["bundle", "exec", "sigstore-cli", "sign", gem, "--bundle", "#{gem}.sigstore.json"],
+                                        ["gem", "push", gem, "--attestation", "#{gem}.sigstore.json"])
+    end
+
+    it "pushes nothing when signing fails, rather than pushing unsigned" do
+      shell = FakeReleaseShell.new(head:)
+      shell.signing_fails = true
+
+      expect { runner(shell).push }.to raise_error(Release::Error, "bundle exec sigstore-cli failed")
+      expect(shell.pushed).to be_empty
+    end
+
     it "skips a gem RubyGems already has" do
       shell = FakeReleaseShell.new(head:, rubygems_published: "the gem")
       runner(shell).push
 
       expect(shell.pushed).to be_empty
+      expect(shell.commands).not_to include(a_collection_starting_with(%w[bundle exec]))
       expect(out.string).to include("RubyGems already has this api_adaptor-2.1.0.gem")
     end
 
