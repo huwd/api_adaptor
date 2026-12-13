@@ -239,7 +239,10 @@ jobs:
           git branch rubycritic-base "origin/${BASE_REF}"
 
       - name: Compare with the base branch (RubyCritic)
-        run: bundle exec rubycritic lib --no-browser --branch rubycritic-base --format html
+        # Fails only when the score drops by more than a point. Any new
+        # logic lowers it a little, and the job should flag regressions,
+        # not every feature.
+        run: bundle exec rubycritic lib --no-browser --branch rubycritic-base --maximum-decrease 1 --format html
 
       - name: Write RubyCritic summary
         if: always()

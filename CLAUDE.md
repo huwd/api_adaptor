@@ -97,9 +97,9 @@ bundle exec rake quality         # RubyCritic smells and score, then debride
 ```
 
 RubyCritic writes an HTML report to `tmp/rubycritic`. The advisory
-`quality` CI job compares a pull request's score with the base branch
-and lists debride's findings in the job summary; it never blocks a
-merge. Add public API that only the gem's users call to
+`quality` CI job compares a pull request's score with the base branch,
+failing when it drops by more than a point, and lists debride's
+findings in the job summary; it never blocks a merge. Add public API that only the gem's users call to
 `.debride-allowlist`, and delete anything else debride finds.
 
 ### Coverage
