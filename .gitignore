@@ -16,3 +16,6 @@
 
 # mutant session data
 /.mutant/
+
+# Signatures downloaded by rbs collection install
+/.gem_rbs_collection/
