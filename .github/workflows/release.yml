@@ -30,6 +30,9 @@ jobs:
       - name: Build, install and load the gem
         run: |
           set -euo pipefail
+          # gem build --output does not create pkg/, which a fresh
+          # checkout lacks because it is gitignored.
+          mkdir -p pkg
           gem build api_adaptor.gemspec --output pkg/api_adaptor.gem
           gem install pkg/api_adaptor.gem --no-document
           ruby -r api_adaptor -e 'puts ApiAdaptor::VERSION'
