@@ -348,8 +348,11 @@ The `release-check` and `release` jobs in `.github/workflows/ci.yml` run
 - Sign that gem with Sigstore and publish it, with the attestation, to RubyGems using Trusted Publishing (OIDC). sigstore-cli is pinned in `.github/release/Gemfile.lock`
 - Publish the GitHub Release, which tags the commit
 
-Every step can be rerun after a failure. RubyGems' trusted publisher names
-`ci.yml` and the `release` environment.
+Every step can be rerun after a failure. When a rerun cannot succeed,
+merge a fix: a push to `main` that leaves the version unchanged resumes
+its release while the version has a changelog section but no tag, reusing
+the draft and tagging the draft's commit. RubyGems' trusted publisher
+names `ci.yml` and the `release` environment.
 
 ## Documentation Standards
 
