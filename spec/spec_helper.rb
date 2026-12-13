@@ -1,19 +1,26 @@
 # frozen_string_literal: true
 
-require "simplecov"
-SimpleCov.start do
-  enable_coverage :branch
-  add_filter %r{^/spec/}
+# mutant loads this file for each of its partial runs, whose coverage
+# means nothing; with CI set, the gates would fail the mutant job even
+# when every mutation is killed. Today mutant happens to load the library
+# first, so SimpleCov sees no files at all; this keeps that from
+# depending on load order.
+unless defined?(Mutant)
+  require "simplecov"
+  SimpleCov.start do
+    enable_coverage :branch
+    add_filter %r{^/spec/}
 
-  # CI providers set CI to "true"; any value turns the gates on.
-  if ENV["CI"]
-    coverage(:line) do
-      minimum 95
-      minimum 90, per: :file
-    end
-    coverage(:branch) do
-      minimum 90
-      minimum 80, per: :file
+    # CI providers set CI to "true"; any value turns the gates on.
+    if ENV["CI"]
+      coverage(:line) do
+        minimum 95
+        minimum 90, per: :file
+      end
+      coverage(:branch) do
+        minimum 90
+        minimum 80, per: :file
+      end
     end
   end
 end
