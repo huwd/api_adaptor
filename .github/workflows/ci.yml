@@ -1,3 +1,5 @@
+# Every check that must pass before a release, in one workflow, so a
+# release job can depend on them all.
 name: CI
 
 on:
@@ -47,9 +49,107 @@ jobs:
       - name: Install built gem and require it
         run: |
           set -euo pipefail
-          GEM_FILE="$(ls -1 pkg/*.gem | head -n 1)"
+          GEM_FILE="$(find pkg -name "*.gem" | head -n 1)"
           gem install "$GEM_FILE" --no-document
           ruby -r api_adaptor -e 'puts ApiAdaptor::VERSION'
+
+  lint:
+    name: Lint with RuboCop
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        ruby: ["3.3", "3.4", "4.0"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1.349.0
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+
+      - name: Run RuboCop
+        run: bundle exec rubocop
+
+  unit-test:
+    name: Unit tests with RSpec
+    runs-on: ubuntu-latest
+
+    strategy:
+      matrix:
+        ruby: ["3.3", "3.4", "4.0"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1.349.0
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          bundler-cache: true
+
+      - name: Run RSpec
+        run: bundle exec rspec
+
+  bundler-audit:
+    name: bundler-audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1.349.0
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+
+      # --update fetches the latest advisory database before checking.
+      - name: Check Gemfile.lock for known advisories
+        run: bundle exec bundle-audit check --update
+
+  # actions.lock matches the workflows, and every locked commit is still
+  # reachable from its tag upstream. Adapted from github/gh-actions-lock's
+  # verify-lockfile.yml.
+  lockfile:
+    name: Verify lockfile
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: gh extension install github/gh-actions-lock --pin v0.5.1
+      - run: gh actions-lock --verify
+
+  # SHA pins the lockfile does not cover, such as reusable workflow calls,
+  # match the release tag in their trailing comment.
+  pins:
+    name: Verify SHA pins
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/verify-pins.sh
 
   types:
     name: Type check with Steep

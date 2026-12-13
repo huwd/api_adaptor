@@ -1,6 +1,6 @@
 # ApiAdaptor
 
-[![CI](https://github.com/huwd/api_adaptor/actions/workflows/quality-checks.yml/badge.svg)](https://github.com/huwd/api_adaptor/actions/workflows/quality-checks.yml)
+[![CI](https://github.com/huwd/api_adaptor/actions/workflows/ci.yml/badge.svg)](https://github.com/huwd/api_adaptor/actions/workflows/ci.yml)
 [![Gem Version](https://badge.fury.io/rb/api_adaptor.svg)](https://badge.fury.io/rb/api_adaptor)
 [![Documentation](https://img.shields.io/badge/docs-YARD-blue.svg)](https://huwd.github.io/api_adaptor/)
 

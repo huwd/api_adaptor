@@ -1,14 +1,11 @@
 name: Dependency audit
 
-# Checks Gemfile.lock against the Ruby Advisory Database. It runs on pull
-# requests, so a change cannot add or downgrade to a gem with a known
-# advisory, and weekly, so an advisory published for a gem already on
-# main is found without waiting for a code change.
+# Checks Gemfile.lock against the Ruby Advisory Database every week, so an
+# advisory published for a gem already on main is found without waiting
+# for a code change. ci.yml runs the same check on pull requests and on
+# main, where it blocks a release.
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   schedule:
     - cron: "0 5 * * 1" # Mondays at 05:00 UTC
   workflow_dispatch:
