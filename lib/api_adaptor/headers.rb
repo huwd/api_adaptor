@@ -32,7 +32,7 @@ module ApiAdaptor
       #
       # @return [Hash] Hash of header names to values, excluding nil/empty values
       def headers
-        header_data.reject { |_k, v| v.nil? || v.empty? }
+        header_data.compact.reject { |_k, v| v.empty? }
       end
 
       # Clears all headers for the current thread
