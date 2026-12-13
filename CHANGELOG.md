@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-13
+
 ### Fixed
 
 - Published gems carry a Sigstore attestation again, so RubyGems.org
