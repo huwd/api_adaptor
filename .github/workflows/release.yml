@@ -1,10 +1,16 @@
-# A dry run of a release, run by hand: builds the gem from the chosen
-# branch, installs and loads it, and shows the release notes its version
-# would get. It never publishes. Releases themselves run from ci.yml when
-# a version bump reaches main.
+# A dry run of a release: builds the gem, installs and loads it, and
+# shows the release notes its version would get. It never publishes.
+# Releases themselves run from ci.yml when a version bump reaches main.
+# It runs by hand, and on pull requests that change what it checks, so a
+# break here shows up before the next release needs it.
 name: Release dry run
 
 on:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/scripts/release.rb
+      - api_adaptor.gemspec
   workflow_dispatch:
 
 permissions:
