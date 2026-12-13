@@ -10,6 +10,9 @@ unless defined?(Mutant)
   SimpleCov.start do
     enable_coverage :branch
     add_filter %r{^/spec/}
+    # SimpleCov skips paths starting with a dot by default, which would
+    # leave the release script in .github/scripts out of the gates.
+    remove_filter(/\A\..*/)
 
     # CI providers set CI to "true"; any value turns the gates on.
     if ENV["CI"]
