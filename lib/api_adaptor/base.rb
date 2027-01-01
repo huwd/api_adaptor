@@ -146,6 +146,42 @@ module ApiAdaptor
       @logger ||= NullLogger.new
     end
 
+    # Names a gem built on api_adaptor in the User-Agent header of its
+    # requests, after the application and before api_adaptor. Call it in
+    # the class body of a Base subclass; only that class and its own
+    # subclasses send the product.
+    #
+    # @param name [String] The product's name, such as the gem's name
+    # @param version [String] The product's version
+    # @return [Array<String>] The products this class declares itself
+    #
+    # @example
+    #   class WikidataAdaptor::RestApi < ApiAdaptor::Base
+    #     user_agent_product "wikidata_adaptor", WikidataAdaptor::VERSION
+    #   end
+    #   # User-Agent: BookEnricher/1.4.0 (books@example.org) wikidata_adaptor/2.0.1 api_adaptor/2.2.0
+    def self.user_agent_product(name, version)
+      @user_agent_products = own_user_agent_products + ["#{name}/#{version}"]
+    end
+
+    # The products this class's requests name in User-Agent: its own,
+    # then those of the classes it inherits from.
+    #
+    # @return [Array<String>]
+    def self.user_agent_products
+      return own_user_agent_products if equal?(Base)
+
+      # A subclass of Base inherits from Base or from another subclass.
+      parent = superclass #: singleton(Base)
+      own_user_agent_products + parent.user_agent_products
+    end
+
+    # @api private
+    def self.own_user_agent_products
+      @user_agent_products || []
+    end
+    private_class_method :own_user_agent_products
+
     # Initializes a new API client
     #
     # @param endpoint_url [String, nil] Base URL for the API
@@ -162,7 +198,7 @@ module ApiAdaptor
       options = options.merge(endpoint_url: endpoint_url)
       raise InvalidAPIURL unless endpoint_url.nil? || http_url?(endpoint_url)
 
-      base_options = { logger: Base.logger }
+      base_options = { logger: Base.logger, user_agent_products: self.class.user_agent_products }
       default_options = base_options.merge(Base.default_options || {})
       @options = default_options.merge(options)
       self.endpoint = endpoint_url

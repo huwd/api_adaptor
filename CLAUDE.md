@@ -237,7 +237,7 @@ environment variables:
 
 An unset detail is left out of the header, with one warning per
 process; `strict_user_agent` raises `UserAgentIncomplete` instead. A
-gem names itself with the `user_agent_products:` client option. See
+gem built on `Base` names itself with `user_agent_product`. See
 `ApiAdaptor::UserAgent` and `ApiAdaptor::Configuration`.
 `ApiAdaptor::Variables` still returns the old placeholder defaults, but
 nothing in the gem uses it.

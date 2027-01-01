@@ -7,6 +7,7 @@ module ApiAdaptor
 
     self.@logger: _Logger?
     self.@default_options: options?
+    self.@user_agent_products: Array[String]?
     @client: JsonClient?
     @options: options
     @endpoint: String?
@@ -14,6 +15,9 @@ module ApiAdaptor
     attr_writer self.logger: _Logger?
     attr_accessor self.default_options: options?
     def self.logger: () -> _Logger
+    def self.user_agent_product: (String name, String version) -> Array[String]
+    def self.user_agent_products: () -> Array[String]
+    private def self.own_user_agent_products: () -> Array[String]
 
     attr_reader options: options
 

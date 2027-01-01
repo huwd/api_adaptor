@@ -7,9 +7,9 @@
 - `ApiAdaptor.configure`, to set the application's name, version and
   contact in code rather than only in `APP_NAME`, `APP_VERSION` and
   `APP_CONTACT`. A value set in code wins over the environment.
-- The `user_agent_products:` option on `JsonClient.new`, for a gem
-  built on api_adaptor to name itself in the `User-Agent` of its
-  client's requests.
+- `Base.user_agent_product`, for a gem built on api_adaptor to name
+  itself in the `User-Agent` of its client's requests, and the
+  `user_agent_products:` option on `JsonClient.new` it passes.
 - `strict_user_agent`, which makes a request raise
   `ApiAdaptor::UserAgentIncomplete` while any application detail is
   unset.
