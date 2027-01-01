@@ -25,6 +25,13 @@ RSpec.describe Release::Shell, :aggregate_failures do
     expect(shell.try("false")).to be_nil
   end
 
+  describe "#wait" do
+    it "sleeps for the seconds given" do
+      expect(Kernel).to receive(:sleep).with(10)
+      shell.wait(10)
+    end
+  end
+
   describe "#rubygems_sha" do
     let(:url) { "https://rubygems.org/api/v2/rubygems/api_adaptor/versions/2.1.0.json" }
 
