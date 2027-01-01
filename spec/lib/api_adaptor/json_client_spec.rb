@@ -8,14 +8,45 @@ RSpec.describe ApiAdaptor::JsonClient do
   let(:client) { described_class.new }
 
   describe "default headers" do
-    before do
-      allow(ApiAdaptor::Variables).to receive_messages(app_name: "App", app_version: "1.2", app_contact: "dev@example.com")
+    let(:library) { "api_adaptor/#{ApiAdaptor::VERSION}" }
+    let(:defaults) { { "Accept" => "application/json", "User-Agent" => "SpecApp/1.0 (specs@example.com) #{library}" } }
+
+    it "asks for JSON and names the app, its version and contact, then api_adaptor, in User-Agent" do
+      expect(described_class.default_request_headers).to eq(defaults)
     end
 
-    let(:defaults) { { "Accept" => "application/json", "User-Agent" => "App/1.2 (dev@example.com)" } }
+    it "names the products it is given in User-Agent, before api_adaptor" do
+      expect(described_class.default_request_headers(["wikidata_adaptor/2.0.1"]))
+        .to include("User-Agent" => "SpecApp/1.0 (specs@example.com) wikidata_adaptor/2.0.1 #{library}")
+    end
 
-    it "asks for JSON and names the app, its version and contact in User-Agent" do
-      expect(described_class.default_request_headers).to eq(defaults)
+    it "sends the products in user_agent_products with each request" do
+      client = described_class.new(user_agent_products: ["wikidata_adaptor/2.0.1"])
+      stub = stub_request(:get, "http://some.endpoint/some.json")
+             .with(headers: { "User-Agent" => "SpecApp/1.0 (specs@example.com) wikidata_adaptor/2.0.1 #{library}" })
+             .to_return(body: "{}")
+      client.get_json("http://some.endpoint/some.json")
+      expect(stub).to have_been_requested
+    end
+
+    it "accepts a single product as a String" do
+      client = described_class.new(user_agent_products: "wikidata_adaptor/2.0.1")
+      stub = stub_request(:get, "http://some.endpoint/some.json")
+             .with(headers: { "User-Agent" => "SpecApp/1.0 (specs@example.com) wikidata_adaptor/2.0.1 #{library}" })
+             .to_return(body: "{}")
+      client.get_json("http://some.endpoint/some.json")
+      expect(stub).to have_been_requested
+    end
+
+    context "with strict_user_agent set and no application details" do
+      include_context "with no application details"
+
+      it "raises UserAgentIncomplete before sending anything", :aggregate_failures do
+        ApiAdaptor.configure { |config| config.strict_user_agent = true }
+        stub = stub_request(:get, "http://some.endpoint/some.json")
+        expect { client.get_json("http://some.endpoint/some.json") }.to raise_error(ApiAdaptor::UserAgentIncomplete, /APP_NAME/)
+        expect(stub).not_to have_been_requested
+      end
     end
 
     it "adds a JSON Content-Type for requests with a body" do

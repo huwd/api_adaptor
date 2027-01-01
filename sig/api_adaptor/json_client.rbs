@@ -14,7 +14,7 @@ module ApiAdaptor
 
     def initialize: (?options options) -> void
 
-    def self.default_request_headers: () -> Hash[String, String]
+    def self.default_request_headers: (?(Array[String?] | String)? user_agent_products) -> Hash[String, String]
     def self.default_request_with_json_body_headers: () -> Hash[String, String]
     def self.json_body_headers: () -> Hash[String, String]
 

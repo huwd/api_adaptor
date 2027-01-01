@@ -38,7 +38,7 @@ RSpec.describe ApiAdaptor::Base do
               "Accept" => "application/json",
               "Accept-Encoding" => "gzip;q=1.0,deflate;q=0.6,identity;q=0.3",
               "Host" => "huwd.github.io",
-              "User-Agent" => "Ruby ApiAdaptor App/Version not stated (Contact not stated)"
+              "User-Agent" => "SpecApp/1.0 (specs@example.com) api_adaptor/#{ApiAdaptor::VERSION}"
             }
           )
           .to_return(status: 200, body: file_data, headers: {})
@@ -55,7 +55,7 @@ RSpec.describe ApiAdaptor::Base do
               "Accept" => "application/json",
               "Accept-Encoding" => "gzip;q=1.0,deflate;q=0.6,identity;q=0.3",
               "Host" => "huwd.github.io",
-              "User-Agent" => "Ruby ApiAdaptor App/Version not stated (Contact not stated)"
+              "User-Agent" => "SpecApp/1.0 (specs@example.com) api_adaptor/#{ApiAdaptor::VERSION}"
             }
           )
           .to_return(status: 200, body: file_data, headers: {})

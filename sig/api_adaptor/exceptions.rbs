@@ -20,6 +20,9 @@ module ApiAdaptor
   class SocketErrorException < BaseError
   end
 
+  class UserAgentIncomplete < BaseError
+  end
+
   class SSLVerificationError < BaseError
   end
 

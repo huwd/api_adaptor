@@ -1,0 +1,28 @@
+module ApiAdaptor
+  # Details of the application using api_adaptor, for the User-Agent header.
+  class Configuration
+    @app_name: String?
+    @app_version: String?
+    @app_contact: String?
+
+    attr_writer app_name: String?
+    attr_writer app_version: String?
+    attr_writer app_contact: String?
+    attr_accessor strict_user_agent: bool
+
+    def initialize: () -> void
+    def app_name: () -> String?
+    def app_version: () -> String?
+    def app_contact: () -> String?
+
+    private
+
+    def detail: (String? value, String variable) -> String?
+  end
+
+  self.@configuration: Configuration?
+
+  def self.configuration: () -> Configuration
+  def self.configure: () { (Configuration config) -> void } -> Configuration
+  def self.reset_configuration!: () -> Configuration
+end

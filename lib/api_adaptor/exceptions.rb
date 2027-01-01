@@ -28,6 +28,12 @@ module ApiAdaptor
   # Raised when a socket error occurs during the request
   class SocketErrorException < BaseError; end
 
+  # Raised, with Configuration#strict_user_agent set, when a request would
+  # send a User-Agent that leaves out an application detail
+  #
+  # @see Configuration
+  class UserAgentIncomplete < BaseError; end
+
   # Raised when the server's TLS certificate cannot be verified, for example
   # because it is self-signed, expired or issued for another host name
   #

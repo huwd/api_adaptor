@@ -22,7 +22,8 @@ This guide is for AI assistants and human contributors working on api_adaptor. I
 - **Base**: Abstract base class for building API-specific clients
 - **Response/ListResponse**: Wrapper classes for parsed responses
 - **Headers**: Manages request headers including User-Agent
-- **Variables**: Environment variable configuration for app metadata
+- **Configuration/UserAgent**: App details (from `ApiAdaptor.configure` or ENV) and the User-Agent header
+- **Variables**: Environment variable readers with placeholder defaults (no longer used by the header)
 - **Exceptions**: HTTP error hierarchy
 
 ## Commands
@@ -135,6 +136,8 @@ lib/
 │   ├── list_response.rb            # Paginated response wrapper
 │   ├── exceptions.rb               # HTTP exception hierarchy
 │   ├── headers.rb                  # Header management
+│   ├── configuration.rb            # ApiAdaptor.configure and Configuration
+│   ├── user_agent.rb               # Builds the User-Agent header
 │   └── variables.rb                # Environment variable config
 ```
 
@@ -221,23 +224,27 @@ bundle exec rspec spec/api_adaptor/json_client_spec.rb  # Run specific file
 bundle exec rspec spec/api_adaptor/json_client_spec.rb:42  # Run specific line
 ```
 
-## Environment Variables
+## User-Agent and environment variables
 
-The gem reads app metadata from environment variables for User-Agent headers:
+Every request's `User-Agent` names the application, then any products
+its client declares, then `api_adaptor/<version>`. The application's
+details come from `ApiAdaptor.configure` or, failing that, these
+environment variables:
 
-- `APP_NAME` - Application name (default: "Ruby ApiAdaptor App")
-- `APP_VERSION` - Application version (default: "Version not stated")
+- `APP_NAME` - Application name
+- `APP_VERSION` - Application version
 - `APP_CONTACT` - Contact email/URL for API providers
 
-### Example .env
+An unset detail is left out of the header, with one warning per
+process; `strict_user_agent` raises `UserAgentIncomplete` instead. A
+gem names itself with the `user_agent_products:` client option. See
+`ApiAdaptor::UserAgent` and `ApiAdaptor::Configuration`.
+`ApiAdaptor::Variables` still returns the old placeholder defaults, but
+nothing in the gem uses it.
 
-```bash
-APP_NAME=MyApiClient
-APP_VERSION=2.1.0
-APP_CONTACT=dev@example.com
-```
-
-These are accessed via `ApiAdaptor::Variables` methods.
+`spec/spec_helper.rb` sets fixed details before every example. Specs
+about unset details include the "with no application details" shared
+context.
 
 ## Git Standards
 

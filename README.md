@@ -263,24 +263,53 @@ The intended convention is to have test helpers ship alongside the actual Adapto
 See [WikiData examples here](https://github.com/huwd/wikidata_adaptor/blob/main/lib/wikidata_adaptor/test_helpers/rest_api.rb).
 This allows other applications that integrate the API Adaptor to easily mock out calls and receive representative data back.
 
-## Environment variables
+## User-Agent
 
-User Agent is populated with a default string.
-See .env.example.
-
-For instance if you provide:
-
-```bash
-APP_NAME=test_app
-APP_VERSION=1.0.0
-APP_CONTACT=contact@example.com
-```
-
-User agent would read
+Every request sends a `User-Agent` header that names your application, its version and how to contact you, then api_adaptor:
 
 ```text
-test_app/1.0.0 (contact@example.com)
+BookEnricher/1.4.0 (books@example.org) api_adaptor/2.2.0
 ```
+
+Public APIs use this to tell clients apart and to reach whoever runs one that misbehaves. Wikimedia's [User-Agent policy](https://meta.wikimedia.org/wiki/User-Agent_policy), for example, asks for a descriptive name, a version and contact details, followed by the library, and says it may block clients with generic user agents without notice.
+
+### Naming your application
+
+Set the details in code:
+
+```ruby
+ApiAdaptor.configure do |config|
+  config.app_name = "BookEnricher"
+  config.app_version = BookEnricher::VERSION
+  config.app_contact = "books@example.org"   # an email address or URL
+end
+```
+
+or in the environment, as `APP_NAME`, `APP_VERSION` and `APP_CONTACT` (see `.env.example`). A value set in code wins over the environment. A blank value counts as unset.
+
+If a detail is unset, the header leaves it out, and api_adaptor warns once on stderr, naming the unset variables. To raise `ApiAdaptor::UserAgentIncomplete` instead, before any request is sent, set:
+
+```ruby
+ApiAdaptor.configure { |config| config.strict_user_agent = true }
+```
+
+### Naming a gem built on api_adaptor
+
+A gem that wraps an API names itself in the `user_agent_products:` option of its client. Only that client's requests send the product:
+
+```ruby
+ApiAdaptor::JsonClient.new(user_agent_products: ["wikidata_adaptor/#{WikidataAdaptor::VERSION}"])
+```
+
+```text
+BookEnricher/1.4.0 (books@example.org) wikidata_adaptor/2.0.1 api_adaptor/2.2.0
+```
+
+Set application details in the application, not in the gem.
+
+### In tests
+
+`ApiAdaptor.reset_configuration!` discards what `configure` set, and lets the warning appear again. Stubs that match the whole header can build it with `ApiAdaptor::JsonClient.default_request_headers`.
 
 ## Development
 
