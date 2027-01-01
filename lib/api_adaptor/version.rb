@@ -2,5 +2,5 @@
 
 module ApiAdaptor
   # The gem's version, following Semantic Versioning.
-  VERSION = "2.1.1"
+  VERSION = "2.2.0"
 end
