@@ -295,17 +295,19 @@ ApiAdaptor.configure { |config| config.strict_user_agent = true }
 
 ### Naming a gem built on api_adaptor
 
-A gem that wraps an API names itself in the `user_agent_products:` option of its client. Only that client's requests send the product:
+A gem that wraps an API names itself on its client class. Only that class, and classes that inherit from it, send the product:
 
 ```ruby
-ApiAdaptor::JsonClient.new(user_agent_products: ["wikidata_adaptor/#{WikidataAdaptor::VERSION}"])
+class WikidataAdaptor::RestApi < ApiAdaptor::Base
+  user_agent_product "wikidata_adaptor", WikidataAdaptor::VERSION
+end
 ```
 
 ```text
 BookEnricher/1.4.0 (books@example.org) wikidata_adaptor/2.0.1 api_adaptor/2.2.0
 ```
 
-Set application details in the application, not in the gem.
+Set application details in the application, not in the gem. A `JsonClient` built without `Base` takes the same products as an option: `JsonClient.new(user_agent_products: ["wikidata_adaptor/2.0.1"])`.
 
 ### In tests
 

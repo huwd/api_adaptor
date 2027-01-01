@@ -143,4 +143,47 @@ RSpec.describe ApiAdaptor::Base do
       assert_requested(:get, page2, times: 1)
     end
   end
+
+  describe ".user_agent_product" do
+    it "adds name/version to the products the class declares, and returns them" do
+      api = Class.new(ConcreteApi)
+      api.user_agent_product "wikidata_adaptor", "2.0.1"
+      expect(api.user_agent_product("extra", "1")).to eq(["wikidata_adaptor/2.0.1", "extra/1"])
+    end
+  end
+
+  describe ".user_agent_products" do
+    let(:adaptor) { Class.new(ConcreteApi) { user_agent_product "wikidata_adaptor", "2.0.1" } }
+
+    it "has none for Base or a subclass that declares none", :aggregate_failures do
+      expect(described_class.user_agent_products).to eq([])
+      expect(ConcreteApi.user_agent_products).to eq([])
+    end
+
+    it "lists a subclass's own products before those it inherits" do
+      app_client = Class.new(adaptor) { user_agent_product "mytool", "1.0" }
+      expect(app_client.user_agent_products).to eq(["mytool/1.0", "wikidata_adaptor/2.0.1"])
+    end
+
+    it "leaves other classes, including its parent, unchanged", :aggregate_failures do
+      Class.new(adaptor) { user_agent_product "mytool", "1.0" }
+      expect(adaptor.user_agent_products).to eq(["wikidata_adaptor/2.0.1"])
+      expect(ConcreteApi.user_agent_products).to eq([])
+    end
+
+    it "includes products declared on Base itself" do
+      described_class.user_agent_product "everywhere", "1"
+      expect(adaptor.user_agent_products).to eq(["wikidata_adaptor/2.0.1", "everywhere/1"])
+    ensure
+      described_class.instance_variable_set(:@user_agent_products, nil)
+    end
+
+    it "names them in the User-Agent of the client's requests" do
+      stub = stub_request(:get, "http://example.com/thing")
+             .with(headers: { "User-Agent" => "SpecApp/1.0 (specs@example.com) wikidata_adaptor/2.0.1 api_adaptor/#{ApiAdaptor::VERSION}" })
+             .to_return(body: "{}")
+      adaptor.new("http://example.com").get_json("http://example.com/thing")
+      expect(stub).to have_been_requested
+    end
+  end
 end

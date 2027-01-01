@@ -10,6 +10,7 @@ endpoint
 logger=
 options=
 url_for_slug
+user_agent_product
 configure
 reset_configuration!
 app_name=
