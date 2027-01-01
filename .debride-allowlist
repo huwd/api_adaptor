@@ -10,6 +10,12 @@ endpoint
 logger=
 options=
 url_for_slug
+configure
+reset_configuration!
+app_name=
+app_version=
+app_contact=
+strict_user_agent=
 set_header
 clear_headers
 default_request_with_json_body_headers

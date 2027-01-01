@@ -1,0 +1,16 @@
+module ApiAdaptor
+  # Builds the User-Agent header.
+  module UserAgent
+    VARIABLES: Hash[Symbol, String]
+
+    self.@warned: bool
+
+    def self.build: (?(Array[String?] | String)? products, ?Configuration configuration) -> String
+    def self.reset_warning: () -> void
+
+    private
+
+    def self.check: (Configuration configuration) -> void
+    def self.warn_once: (String message) -> void
+  end
+end

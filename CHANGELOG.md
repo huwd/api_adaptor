@@ -4,6 +4,29 @@
 
 - Support for Ruby 4.1. Every change is now tested on Ruby 3.3, 3.4,
   4.0 and 4.1.
+- `ApiAdaptor.configure`, to set the application's name, version and
+  contact in code rather than only in `APP_NAME`, `APP_VERSION` and
+  `APP_CONTACT`. A value set in code wins over the environment.
+- The `user_agent_products:` option on `JsonClient.new`, for a gem
+  built on api_adaptor to name itself in the `User-Agent` of its
+  client's requests.
+- `strict_user_agent`, which makes a request raise
+  `ApiAdaptor::UserAgentIncomplete` while any application detail is
+  unset.
+
+### Changed
+
+- `User-Agent` now ends with `api_adaptor/<version>`, and leaves out
+  any application detail that is unset instead of sending a
+  placeholder. With no details set, it was
+  `Ruby ApiAdaptor App/Version not stated (Contact not stated)` and is
+  now `api_adaptor/2.2.0`. With all of them set, it was
+  `MyTool/1.2 (me@example.org)` and is now
+  `MyTool/1.2 (me@example.org) api_adaptor/2.2.0`. Update any test stub
+  that matches the whole header, or build it with
+  `JsonClient.default_request_headers`.
+- While any detail is unset, api_adaptor warns once per process on
+  stderr, naming the unset variables. Set them to silence it.
 
 ### Fixed
 

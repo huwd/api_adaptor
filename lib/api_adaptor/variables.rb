@@ -12,9 +12,13 @@ module ApiAdaptor
   #   ENV["APP_CONTACT"] = "dev@example.com"
   #
   # @example User-Agent header format
-  #   # "MyApiClient/2.1.0 (dev@example.com)"
+  #   # "MyApiClient/2.1.0 (dev@example.com) api_adaptor/2.2.0"
   #
-  # @see JSONClient.default_request_headers
+  # The User-Agent header no longer uses these defaults: it leaves an
+  # unset detail out. See {Configuration}, which also reads these
+  # variables.
+  #
+  # @see Configuration
   module Variables
     # Returns the application name from environment variable
     #

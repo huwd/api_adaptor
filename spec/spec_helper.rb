@@ -45,4 +45,32 @@ RSpec.configure do |config|
   config.expect_with :rspec do |c|
     c.syntax = :expect
   end
+
+  # Every example starts from the same application details, whatever
+  # APP_* the environment running the specs has, so User-Agent headers
+  # are predictable and the warning about unset details stays quiet.
+  # Specs about unset details include "with no application details".
+  config.before do
+    ApiAdaptor.reset_configuration!
+    ApiAdaptor.configure do |c|
+      c.app_name = "SpecApp"
+      c.app_version = "1.0"
+      c.app_contact = "specs@example.com"
+    end
+  end
+end
+
+RSpec.shared_context "with no application details" do
+  around do |example|
+    saved = ApiAdaptor::UserAgent::VARIABLES.values.to_h { |name| [name, ENV.fetch(name, nil)] }
+    begin
+      saved.each_key { |name| ENV.delete(name) }
+      example.run
+    ensure
+      saved.each { |name, value| ENV[name] = value }
+    end
+  end
+
+  # Runs after the global before hook, which sets the details.
+  before { ApiAdaptor.reset_configuration! }
 end

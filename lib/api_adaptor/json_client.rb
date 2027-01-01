@@ -2,6 +2,7 @@
 
 require_relative "exceptions"
 require_relative "variables"
+require_relative "user_agent"
 require_relative "null_logger"
 require_relative "headers"
 require_relative "response"
@@ -71,6 +72,9 @@ module ApiAdaptor
     #   {Redaction::SENSITIVE_PARAM_NAMES}
     # @option options [Integer, nil] :max_response_size Largest response body to read, in bytes.
     #   A larger one raises ResponseTooLarge. nil turns the limit off (default: 10 MB)
+    # @option options [Array<String>, String] :user_agent_products Products to name in the User-Agent header
+    #   after the application and before api_adaptor, such as "wikidata_adaptor/2.0.1".
+    #   Base passes the ones its subclass declares with Base.user_agent_product
     #
     # @raise [RuntimeError] If disable_timeout or negative timeout is provided
     #
@@ -95,11 +99,15 @@ module ApiAdaptor
 
     # Returns default HTTP headers for all requests
     #
+    # @param user_agent_products [Array<String>, String, nil] Products to
+    #   name in User-Agent after the application; see {UserAgent.build}
     # @return [Hash] Default headers including Accept and User-Agent
-    def self.default_request_headers
+    # @raise [UserAgentIncomplete] If an application detail is unset and
+    #   Configuration#strict_user_agent is set
+    def self.default_request_headers(user_agent_products = nil)
       {
         "Accept" => "application/json",
-        "User-Agent" => "#{Variables.app_name}/#{Variables.app_version} (#{Variables.app_contact})"
+        "User-Agent" => UserAgent.build(user_agent_products)
       }
     end
 
@@ -449,7 +457,7 @@ module ApiAdaptor
         }
         method_params[:payload] = current_params
         method_params = with_timeout(method_params)
-        method_params = with_headers(method_params, self.class.default_request_headers, additional_headers)
+        method_params = with_headers(method_params, self.class.default_request_headers(options[:user_agent_products]), additional_headers)
 
         begin
           current_origin = origin_for(current_url)
