@@ -31,7 +31,7 @@ jobs:
       # As in the release job: the Bundler version Gemfile.lock names, for
       # the release tools.
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: "4.0"
 
