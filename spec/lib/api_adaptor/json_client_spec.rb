@@ -1411,6 +1411,14 @@ RSpec.describe ApiAdaptor::JsonClient do
         expect(log_entries.last).to include("body" => nil)
       end
 
+      it "leaves the body out when max_logged_body_size is negative" do
+        client = described_class.new(logger: Logger.new(log), max_logged_body_size: -1)
+        expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPInternalServerError) do |error|
+          expect(error.message).to eq("URL: #{url}\nResponse body:\n")
+        end
+        expect(log_entries.last).to include("body" => nil)
+      end
+
       it "keeps the whole body when max_logged_body_size is nil" do
         client = described_class.new(logger: Logger.new(log), max_logged_body_size: nil)
         expect { client.get_json(url) }.to raise_error(ApiAdaptor::HTTPInternalServerError)

@@ -82,6 +82,10 @@ RSpec.describe ApiAdaptor::Redaction do
       expect(described_class.truncate_body("abc", 0)).to be_nil
     end
 
+    it "drops the body when the limit is negative" do
+      expect(described_class.truncate_body("abc", -1)).to be_nil
+    end
+
     it "keeps the whole body when the limit is nil" do
       expect(described_class.truncate_body("abc" * 1000, nil)).to eq("abc" * 1000)
     end

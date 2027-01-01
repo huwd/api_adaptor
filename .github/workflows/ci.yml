@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: "4.0"
           bundler-cache: true
@@ -63,7 +63,7 @@ jobs:
 
     strategy:
       matrix:
-        ruby: ["3.3", "3.4", "4.0"]
+        ruby: ["3.3", "3.4", "4.0", "4.1"]
 
     steps:
       - name: Checkout
@@ -72,7 +72,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
@@ -86,7 +86,7 @@ jobs:
 
     strategy:
       matrix:
-        ruby: ["3.3", "3.4", "4.0"]
+        ruby: ["3.3", "3.4", "4.0", "4.1"]
 
     steps:
       - name: Checkout
@@ -95,7 +95,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
@@ -114,7 +114,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: "4.0"
           bundler-cache: true
@@ -166,7 +166,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: "4.0"
           bundler-cache: true
@@ -197,7 +197,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: "4.0"
           bundler-cache: true
@@ -225,7 +225,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: "4.0"
           bundler-cache: true
@@ -303,7 +303,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: "4.0"
           bundler: none
@@ -343,7 +343,7 @@ jobs:
       # tools below. The gem's own bundle is not installed: building and
       # publishing need only Ruby and RubyGems.
       - name: Set up Ruby
-        uses: ruby/setup-ruby@v1.349.0
+        uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: "4.0"
 

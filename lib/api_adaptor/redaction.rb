@@ -45,22 +45,25 @@ module ApiAdaptor
       text.gsub(%r{(://)[^/?#@\s"']+@}, "\\1#{REDACTED}@")
           .gsub(/([?&])([^=&#?\s"']+)=[^&#\s"']*/) do |pair|
             separator = Regexp.last_match(1)
-            name = Regexp.last_match(2)
+            # Group 2 is not optional, so it always matches.
+            name = Regexp.last_match(2) #: String
             sensitive_param?(name, extra) ? "#{separator}#{name}=#{REDACTED}" : pair
           end
     end
 
     # Shortens a response body to at most max_size bytes, noting how long it
-    # was. A max_size of 0 drops the body; nil keeps all of it.
+    # was. A max_size of 0 or less drops the body; nil keeps all of it.
     #
     # @param body [String, nil] The response body
     # @param max_size [Integer, nil] Bytes to keep
     # @return [String, nil] The body, shortened if needed
     def self.truncate_body(body, max_size)
       return body if body.nil? || max_size.nil? || body.bytesize <= max_size
-      return nil if max_size.zero?
+      return nil unless max_size.positive?
 
-      "#{body.byteslice(0, max_size).scrub("")}... (#{body.bytesize} bytes in total)"
+      # The slice starts inside a body longer than max_size, so it is a String.
+      kept = body.byteslice(0, max_size) #: String
+      "#{kept.scrub("")}... (#{body.bytesize} bytes in total)"
     end
 
     # @api private
