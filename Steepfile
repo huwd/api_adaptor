@@ -9,9 +9,8 @@ target :lib do
   check "lib"
   library "cgi", "json", "openssl", "socket", "time"
 
-  # Lenient to start with, as issue #130 proposes. D::Ruby.default
-  # reports 13 more problems, nearly all places Steep cannot see a nil
-  # check (a method called twice, an instance variable tested earlier).
-  # Tighten to D::Ruby.default once lib/ checks cleanly at that level.
-  configure_code_diagnostics(D::Ruby.lenient)
+  # The default level treats nil-related mistakes as errors. Where nil
+  # cannot reach a line but Steep cannot see why, narrow the type with a
+  # local variable or guard, or assert it with `#: Type` and say why.
+  configure_code_diagnostics(D::Ruby.default)
 end

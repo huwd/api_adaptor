@@ -74,7 +74,9 @@ commit as the method it describes. Signatures for dependencies come
 from ruby/gem_rbs_collection, at the commit `rbs_collection.lock.yaml`
 pins; `sig-shims/` fills gaps in them and is not shipped, so nothing
 in `sig/` may name a type only a shim defines. The Steepfile checks at
-the lenient level for now.
+Steep's default level, which treats nil-related mistakes as errors.
+Where nil cannot reach a line, narrow the type with a local variable
+or guard rather than `.to_s`, which gives mutant more to mutate.
 
 ### Mutation testing
 
