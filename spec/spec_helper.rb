@@ -13,6 +13,9 @@ unless defined?(Mutant)
     # SimpleCov skips paths starting with a dot by default, which would
     # leave the release script in .github/scripts out of the gates.
     remove_filter(/\A\..*/)
+    # devenv installs gems under .devenv/ in the project, where SimpleCov
+    # would otherwise count them.
+    add_filter %r{\A\.devenv/}
 
     # CI providers set CI to "true"; any value turns the gates on.
     if ENV["CI"]
