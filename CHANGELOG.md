@@ -5,6 +5,12 @@
 - Support for Ruby 4.1. Every change is now tested on Ruby 3.3, 3.4,
   4.0 and 4.1.
 
+### Fixed
+
+- A negative `max_logged_body_size` leaves the body out, as 0 does.
+  Before, the first error response raised `NoMethodError` instead of
+  the HTTP error.
+
 ## [2.1.1] - 2026-12-13
 
 ### Fixed
