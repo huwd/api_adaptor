@@ -30,6 +30,8 @@ This guide is for AI assistants and human contributors working on api_adaptor. I
 ### Development
 
 ```bash
+devenv shell                # Optional: Ruby 4.0 and the bundle, via Nix (or direnv allow)
+devenv test                 # bundle exec rake inside the devenv
 bundle install              # Install dependencies
 bundle exec rspec           # Run tests
 bundle exec rubocop         # Run linter

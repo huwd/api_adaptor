@@ -286,6 +286,10 @@ test_app/1.0.0 (contact@example.com)
 
 After checking out the repo, run `bundle install` to install dependencies.
 
+With [devenv](https://devenv.sh), `devenv shell` gives you Ruby 4.0, as CI
+uses, and installs the bundle. With direnv, run `direnv allow` once to
+enter it whenever you `cd` in. `devenv test` runs `bundle exec rake`.
+
 ### Running Tests
 
 ```bash
