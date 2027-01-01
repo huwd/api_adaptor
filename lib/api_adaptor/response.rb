@@ -113,8 +113,8 @@ module ApiAdaptor
       #
       # @return [String] The header value, such as "public, max-age=900"
       def to_s
-        directives = []
-        values = []
+        directives = [] #: Array[String]
+        values = [] #: Array[String]
 
         each do |key, value|
           if value == true
@@ -143,7 +143,9 @@ module ApiAdaptor
         return if header.nil?
 
         header.scan(PATTERN) do |name, value|
-          self[name.downcase] = value || true
+          # The name group is not optional, so it always matches.
+          directive = name #: String
+          self[directive.downcase] = value || true
         end
       end
     end
@@ -212,8 +214,9 @@ module ApiAdaptor
     # @return [Time, nil] Expiration time or nil if not cacheable
     def expires_at
       date = header_time(:date)
-      if date && cache_control.max_age
-        date + cache_control.max_age
+      max_age = cache_control.max_age
+      if date && max_age
+        date + max_age
       else
         header_time(:expires)
       end
@@ -226,10 +229,10 @@ module ApiAdaptor
       date = header_time(:date)
       return unless date
 
-      if cache_control.max_age
+      if (max_age = cache_control.max_age)
         # HTTP dates are whole seconds, so these round towards the
         # response's own clock: elapsed time down, remaining time up.
-        cache_control.max_age - (Time.now - date).floor
+        max_age - (Time.now - date).floor
       elsif (expires = header_time(:expires))
         (expires - Time.now).ceil
       end
@@ -281,7 +284,8 @@ module ApiAdaptor
     end
 
     def transform_parsed(value)
-      return value if @web_urls_relative_to.nil?
+      base = @web_urls_relative_to
+      return value if base.nil?
 
       case value
       when Hash
@@ -293,7 +297,7 @@ module ApiAdaptor
             # `route_to` method, as this would give us technically correct
             # but potentially confusing `//host/path` URLs for URLs with the
             # same scheme but different hosts.
-            relative_url = @web_urls_relative_to.route_to(v)
+            relative_url = base.route_to(v)
             [k, relative_url.host ? v : String(relative_url)]
           else
             [k, transform_parsed(v)]

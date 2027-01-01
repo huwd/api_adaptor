@@ -38,8 +38,7 @@ module ApiAdaptor
     METHOD_PRESERVING_REDIRECT_CODES: Array[Integer]
 
     def do_raw_request: (Symbol method, String url, ?untyped params) -> RestClient::Response
-    def do_json_request: (Symbol method, String url, untyped params, headers additional_headers) -> Response
-                       | [T] (Symbol method, String url, untyped params, headers additional_headers) { (RestClient::Response) -> T } -> T
+    def do_json_request: [T] (Symbol method, String url, untyped params, headers additional_headers) ?{ (RestClient::Response) -> T } -> (Response | T)
     def with_auth_options: (method_params method_params) -> method_params
     def with_timeout: (method_params method_params) -> method_params
     def with_headers: (method_params method_params, headers default_headers, headers additional_headers) -> method_params

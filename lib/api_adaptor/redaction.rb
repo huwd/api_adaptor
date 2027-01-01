@@ -45,7 +45,8 @@ module ApiAdaptor
       text.gsub(%r{(://)[^/?#@\s"']+@}, "\\1#{REDACTED}@")
           .gsub(/([?&])([^=&#?\s"']+)=[^&#\s"']*/) do |pair|
             separator = Regexp.last_match(1)
-            name = Regexp.last_match(2)
+            # Group 2 is not optional, so it always matches.
+            name = Regexp.last_match(2) #: String
             sensitive_param?(name, extra) ? "#{separator}#{name}=#{REDACTED}" : pair
           end
     end
@@ -60,7 +61,9 @@ module ApiAdaptor
       return body if body.nil? || max_size.nil? || body.bytesize <= max_size
       return nil unless max_size.positive?
 
-      "#{body.byteslice(0, max_size).scrub("")}... (#{body.bytesize} bytes in total)"
+      # The slice starts inside a body longer than max_size, so it is a String.
+      kept = body.byteslice(0, max_size) #: String
+      "#{kept.scrub("")}... (#{body.bytesize} bytes in total)"
     end
 
     # @api private

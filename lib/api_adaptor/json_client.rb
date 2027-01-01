@@ -291,8 +291,9 @@ module ApiAdaptor
         response = do_request(method, url, params&.to_json, additional_headers)
       rescue RestClient::Exception => e
         # Attempt to parse the body as JSON if possible
+        body = e.http_body
         error_details = begin
-          JSON.parse(e.http_body) if e.http_body
+          JSON.parse(body) if body
         rescue JSON::ParserError
           nil
         end
@@ -340,7 +341,7 @@ module ApiAdaptor
     # parameters with any TLS options the caller set. Without options,
     # rest-client verifies certificates against the system store.
     def with_ssl_options(method_params)
-      ssl_options = {}
+      ssl_options = {} #: method_params
       if options[:verify_ssl] == false
         warn_verification_disabled
         ssl_options[:verify_ssl] = OpenSSL::SSL::VERIFY_NONE
@@ -472,7 +473,7 @@ module ApiAdaptor
 
           if follow_redirect_code?(current_method, status_code)
             location = response_location(e.response)
-            raise RedirectLocationMissing, "Redirect response missing Location header for #{redact(current_url)}" unless location.to_s.match?(/\S/)
+            raise RedirectLocationMissing, "Redirect response missing Location header for #{redact(current_url)}" unless location&.match?(/\S/)
 
             next_url, next_origin = redirect_target(current_url, location, loggable)
             log_response_and_reraise(loggable, status_code, e) if refuse_redirect_to?(next_origin, initial_origin)
