@@ -33,9 +33,15 @@ RSpec.describe Release, :aggregate_failures do
     File.join(dir, "github_output")
   end
 
-  # A GitHub Release, as gh reports it, with the gem it carries.
+  # A GitHub Release, as gh reports it, with the gem it carries, or none.
   def draft(target, asset = "gem")
-    { "isDraft" => true, "targetCommitish" => target, "asset" => asset }
+    assets = asset ? [{ "name" => "api_adaptor-2.1.0.gem" }] : []
+    { "isDraft" => true, "targetCommitish" => target, "assets" => assets, "asset" => asset }
+  end
+
+  # What gh prints when GitHub answers with a server error.
+  def server_error
+    "gh release create failed:\nHTTP 500 (https://api.github.com/repos/huwd/api_adaptor/releases)"
   end
 
   def runner(shell)
@@ -202,7 +208,7 @@ RSpec.describe Release, :aggregate_failures do
 
     it "fetches the gem of a release already published" do
       shell = FakeReleaseShell.new(head:, tags: { "v2.1.0" => head },
-                                   release: { "isDraft" => false, "targetCommitish" => head, "asset" => "released" })
+                                   release: draft(head, "released").merge("isDraft" => false))
       runner(shell).prepare
 
       expect(File.read("pkg/api_adaptor-2.1.0.gem")).to eq("released")
@@ -228,6 +234,55 @@ RSpec.describe Release, :aggregate_failures do
 
       expect { runner(shell).prepare }
         .to raise_error(Release::Error, "The v2.1.0 release targets #{"c" * 40}, which is not on main")
+    end
+
+    it "attaches the gem to a draft that has none, as when creating it failed part way" do
+      shell = FakeReleaseShell.new(head:, release: draft(head, nil))
+      runner(shell).prepare
+
+      expect(shell.commands).to include(["gh", "release", "upload", "v2.1.0", "pkg/api_adaptor-2.1.0.gem"])
+      expect(File.read("pkg/api_adaptor-2.1.0.gem")).to eq("built pkg/api_adaptor-2.1.0.gem")
+      expect(out.string).to include("Attached api_adaptor-2.1.0.gem to the draft release v2.1.0")
+    end
+
+    it "tries again when GitHub answers creating the draft with a server error" do
+      shell = FakeReleaseShell.new(head:).tap { |fake| fake.create_failures = %i[error error] }
+      runner(shell).prepare
+
+      expect(shell.waits).to eq([10, 20])
+      expect(shell.release).to include("isDraft" => true, "targetCommitish" => head, "asset" => "built pkg/api_adaptor-2.1.0.gem")
+      expect(out.string).to include("GitHub could not create the draft release v2.1.0 (HTTP 500); trying again in 10s")
+    end
+
+    it "resumes the draft when GitHub created it despite a server error, rather than making another" do
+      shell = FakeReleaseShell.new(head:).tap { |fake| fake.create_failures = %i[error_after_creating] }
+      runner(shell).prepare
+
+      expect(shell.commands.count { |command| command.first(3) == %w[gh release create] }).to eq(1)
+      expect(shell.commands).to include(["gh", "release", "upload", "v2.1.0", "pkg/api_adaptor-2.1.0.gem"])
+      expect(File.read("pkg/api_adaptor-2.1.0.gem")).to eq("built pkg/api_adaptor-2.1.0.gem")
+    end
+
+    it "gives up after three server errors" do
+      shell = FakeReleaseShell.new(head:).tap { |fake| fake.create_failures = %i[error error error] }
+
+      expect { runner(shell).prepare }.to raise_error(Release::Error, server_error)
+      expect(shell.waits).to eq([10, 20])
+    end
+
+    it "does not try again after an error that is not GitHub's" do
+      shell = FakeReleaseShell.new(head:).tap { |fake| fake.create_failures = %i[refused] }
+
+      expect { runner(shell).prepare }.to raise_error(Release::Error, /HTTP 422/)
+      expect(shell.waits).to be_empty
+    end
+
+    it "stops rather than create a second draft when it cannot tell whether the first exists" do
+      shell = FakeReleaseShell.new(head:).tap { |fake| fake.create_failures = %i[error] }
+      shell.view_fails_after_create = true
+
+      expect { runner(shell).prepare }.to raise_error(Release::Error, /gh release view failed:\nHTTP 502/)
+      expect(shell.commands.count { |command| command.first(3) == %w[gh release create] }).to eq(1)
     end
 
     it "refuses when the tag is on a commit other than the draft's" do

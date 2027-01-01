@@ -25,6 +25,11 @@
 # rather than building a new one, so what reaches RubyGems is always the
 # file attached to the release. When a rerun cannot succeed, a fix merged
 # to main resumes the release from the draft.
+#
+# GitHub sometimes answers a request with a server error (HTTP 5xx) that
+# a moment later it would not. prepare tries creating the draft up to
+# CREATE_ATTEMPTS times, first checking whether GitHub made it anyway:
+# if so it resumes that draft, attaching the gem when it has none.
 
 require "digest"
 require "fileutils"
@@ -39,6 +44,12 @@ module Release
   VERSION_FILE = "lib/api_adaptor/version.rb"
   CHANGELOG = "CHANGELOG.md"
   NO_COMMIT = /\A0+\z/
+  # What gh prints when GitHub answers with a server error.
+  SERVER_ERROR = /\bHTTP 5\d\d\b/
+  CREATE_ATTEMPTS = 3
+  # Seconds to wait before each further attempt, times the attempts so far.
+  RETRY_WAIT = 10
+  NOTES_PATH = "pkg/release-notes.md"
 
   class Error < StandardError; end
 
@@ -77,6 +88,10 @@ module Release
       status.success? ? output : nil
     end
 
+    def wait(seconds)
+      Kernel.sleep(seconds)
+    end
+
     # The published gem's SHA-256, or nil if RubyGems has no such version.
     def rubygems_sha(version)
       uri = URI("https://rubygems.org/api/v2/rubygems/#{GEM}/versions/#{version}.json")
@@ -85,6 +100,84 @@ module Release
       raise Error, "RubyGems returned #{response.code} for #{GEM} #{version}" unless response.is_a?(Net::HTTPSuccess)
 
       JSON.parse(response.body).fetch("sha")
+    end
+  end
+
+  # The GitHub Release for one version: finding it, drafting it with its
+  # gem, and fetching that gem back.
+  class GitHubRelease
+    def initialize(shell:, out:, tag:, gem_path:)
+      @shell = shell
+      @out = out
+      @tag = tag
+      @gem_path = gem_path
+    end
+
+    # The release, or nil if there is none. Any other failure raises, so a
+    # server error is never taken for "none" and answered with a second
+    # draft.
+    def fetch
+      JSON.parse(@shell.run("gh", "release", "view", @tag, "--json", "isDraft,assets,targetCommitish"))
+    rescue Error => e
+      raise unless e.message.end_with?("release not found")
+    end
+
+    # Drafts the release on target with the gem, built here. After a
+    # server error it waits, then resumes the draft if GitHub made it
+    # anyway, or tries again.
+    def create(target, notes)
+      build_gem
+      File.write(NOTES_PATH, "#{notes}\n")
+      1.upto(CREATE_ATTEMPTS) do |attempt|
+        return create_once(target)
+      rescue Error => e
+        raise unless e.message.match?(SERVER_ERROR) && attempt < CREATE_ATTEMPTS
+
+        pause(attempt, e.message[SERVER_ERROR])
+        made = fetch and return resume(made)
+      end
+    end
+
+    # Carries on with a release an earlier run made, attaching the gem to
+    # a draft that lacks it, as when GitHub made the draft but failed
+    # before gh attached the gem.
+    def resume(release)
+      draft = release.fetch("isDraft")
+      @out.puts draft ? "Resuming the draft release #{@tag}" : "#{@tag} is already published"
+      return unless draft && release.fetch("assets").none? { |asset| asset.fetch("name") == gem_name }
+
+      build_gem
+      @shell.run("gh", "release", "upload", @tag, @gem_path)
+      @out.puts "Attached #{gem_name} to the draft release #{@tag}"
+    end
+
+    # Replaces any local build with the gem attached to the release, so a
+    # rerun pushes the same file the release carries.
+    def download_gem
+      FileUtils.mkdir_p("pkg")
+      @shell.run("gh", "release", "download", @tag, "--pattern", gem_name, "--dir", "pkg", "--clobber")
+    end
+
+    private
+
+    def gem_name = File.basename(@gem_path)
+
+    # gem build --output does not create pkg/, which a fresh checkout lacks.
+    def build_gem
+      FileUtils.mkdir_p("pkg")
+      @shell.run("gem", "build", "#{GEM}.gemspec", "--output", @gem_path)
+    end
+
+    def create_once(target)
+      @shell.run("gh", "release", "create", @tag, @gem_path, "--draft", "--target", target,
+                 "--title", @tag, "--notes-file", NOTES_PATH)
+      @out.puts "Created the draft release #{@tag} with #{gem_name}"
+    end
+
+    def pause(attempt, error)
+      delay = RETRY_WAIT * attempt
+      @out.puts "GitHub could not create the draft release #{@tag} (#{error}); trying again in #{delay}s"
+      @shell.wait(delay)
     end
   end
 
@@ -109,18 +202,12 @@ module Release
     end
 
     def prepare
-      release = github_release
+      release = github.fetch
       target = release ? release.fetch("targetCommitish") : commit
-      # A draft from an earlier push must be on main: HEAD or its ancestor.
-      on_main = @shell.try("git", "merge-base", "--is-ancestor", target, commit)
-      raise Error, "The #{tag} release targets #{target}, which is not on main" unless on_main
-
+      on_main!(target)
       tag_free!(target)
-      if release.nil? then create_draft
-      else
-        @out.puts release.fetch("isDraft") ? "Resuming the draft release #{tag}" : "#{tag} is already published"
-      end
-      download_gem
+      release ? github.resume(release) : github.create(commit, notes)
+      github.download_gem
     end
 
     def push
@@ -137,7 +224,7 @@ module Release
     end
 
     def finish
-      release = github_release or raise Error, "There is no #{tag} release to publish"
+      release = github.fetch or raise Error, "There is no #{tag} release to publish"
       target = release.fetch("targetCommitish")
       @shell.run("gh", "release", "edit", tag, "--draft=false")
       tagged = tag_commit
@@ -186,6 +273,13 @@ module Release
       refs.lines.last&.split&.first
     end
 
+    # A draft from an earlier push must be on main: HEAD or its ancestor.
+    def on_main!(target)
+      return if @shell.try("git", "merge-base", "--is-ancestor", target, commit)
+
+      raise Error, "The #{tag} release targets #{target}, which is not on main"
+    end
+
     def tag_free!(target)
       tagged = tag_commit or return
       raise Error, "#{tag} already exists on #{tagged}, not this commit #{target}" unless tagged == target
@@ -204,25 +298,7 @@ module Release
       end
     end
 
-    def github_release
-      @shell.try("gh", "release", "view", tag, "--json", "isDraft,assets,targetCommitish")&.then { JSON.parse(_1) }
-    end
-
-    def create_draft
-      FileUtils.mkdir_p("pkg")
-      File.write("pkg/release-notes.md", "#{notes}\n")
-      @shell.run("gem", "build", "#{GEM}.gemspec", "--output", gem_path)
-      @shell.run("gh", "release", "create", tag, gem_path, "--draft", "--target", commit,
-                 "--title", tag, "--notes-file", "pkg/release-notes.md")
-      @out.puts "Created the draft release #{tag} with #{File.basename(gem_path)}"
-    end
-
-    # Replaces any local build with the gem attached to the release, so a
-    # rerun pushes the same file the release carries.
-    def download_gem
-      FileUtils.mkdir_p("pkg")
-      @shell.run("gh", "release", "download", tag, "--pattern", File.basename(gem_path), "--dir", "pkg", "--clobber")
-    end
+    def github = @github ||= GitHubRelease.new(shell: @shell, out: @out, tag: tag, gem_path: gem_path)
 
     def output(values)
       lines = values.map { |key, value| "#{key}=#{value}\n" }.join
