@@ -64,7 +64,7 @@ module ApiAdaptor
     #   For local test servers only: the client then accepts any certificate, and logs a warning.
     #   Any other value leaves verification on (default: verification on)
     # @option options [Integer, nil] :max_logged_body_size Bytes of an error response body to keep in
-    #   log entries and exception messages. 0 leaves the body out; nil keeps all of it (default: 500).
+    #   log entries and exception messages. 0 or less leaves the body out; nil keeps all of it (default: 500).
     #   HTTPErrorResponse#http_body always has the whole body
     # @option options [Array<String>] :redact_params Query parameter names to redact in logged URLs
     #   and exception messages, in addition to {Redaction::SENSITIVE_PARAM_PARTS} and

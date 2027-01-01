@@ -51,14 +51,14 @@ module ApiAdaptor
     end
 
     # Shortens a response body to at most max_size bytes, noting how long it
-    # was. A max_size of 0 drops the body; nil keeps all of it.
+    # was. A max_size of 0 or less drops the body; nil keeps all of it.
     #
     # @param body [String, nil] The response body
     # @param max_size [Integer, nil] Bytes to keep
     # @return [String, nil] The body, shortened if needed
     def self.truncate_body(body, max_size)
       return body if body.nil? || max_size.nil? || body.bytesize <= max_size
-      return nil if max_size.zero?
+      return nil unless max_size.positive?
 
       "#{body.byteslice(0, max_size).scrub("")}... (#{body.bytesize} bytes in total)"
     end
